@@ -1,0 +1,95 @@
+{
+  "appTitle": "Mosque Finder",
+  "@appTitle": {
+    "description": "The title of the application"
+  },
+  "nearbyMosques": "Nearby Mosques",
+  "@nearbyMosques": {
+    "description": "Header for nearby mosques section"
+  },
+  "prayerTimes": "Prayer Times",
+  "@prayerTimes": {
+    "description": "Header for prayer times section"
+  },
+  "qiblaDirection": "Qibla Direction",
+  "@qiblaDirection": {
+    "description": "Header for Qibla direction section"
+  },
+  "favorites": "Favorites",
+  "@favorites": {
+    "description": "Header for favorites section"
+  },
+  "settings": "Settings",
+  "@settings": {
+    "description": "Header for settings section"
+  },
+  "distanceKm": "{distance} km away",
+  "@distanceKm": {
+    "placeholders": {
+      "distance": {
+        "type": "String",
+        "example": "1.2"
+      }
+    }
+  },
+  "directions": "Directions",
+  "callUs": "Call",
+  "share": "Share",
+  "searchMosques": "Search mosques...",
+  "noMosquesFound": "No mosques found",
+  "fajr": "Fajr",
+  "dhuhr": "Dhuhr",
+  "asr": "Asr",
+  "maghrib": "Maghrib",
+  "isha": "Isha",
+  "nextPrayer": "Next Prayer",
+  "@nextPrayer": {
+    "description": "Label for the next upcoming prayer"
+  },
+  "loading": "Loading...",
+  "retry": "Retry",
+  "error": "Error",
+  "noSavedMosques": "No saved mosques yet",
+  "saveFavorites": "Save your favorite mosques to find them easily later.",
+  "searchAnywhere": "Search mosques in Egypt...",
+  "large": "Large",
+  "small": "Small",
+  "medium": "Medium",
+  "nearby": "Nearby",
+  "all": "All",
+  "details": "Details",
+  "osmMap": "OSM Map",
+  "guestUser": "Guest User",
+  "signIn": "Sign In",
+  "signInToSync": "Sign in to sync your favorites",
+  "editProfile": "Edit Profile",
+  "updatePersonalInfo": "Update your personal information",
+  "privacySettings": "Privacy Settings",
+  "manageDataPermissions": "Manage your data and permissions",
+  "locationServices": "Location Services",
+  "allowLocationAccess": "Allow access to your location for nearby mosques",
+  "prayerReminders": "Prayer Time Reminders",
+  "notifyBeforePrayer": "Get notified before each prayer",
+  "aboutApp": "About Mosque Finder",
+  "version": "Version {version}",
+  "privacyPolicy": "Privacy Policy",
+  "howWeHandleData": "How we handle your data",
+  "dataSources": "Data Sources",
+  "osmAndAladhan": "OpenStreetMap & AlAdhan API",
+  "calculationMethod": "Calculation Method",
+  "defaultLocation": "Default Location",
+  "mapProvider": "Map Provider",
+  "autoRefreshInterval": "Auto-refresh Interval",
+  "darkMode": "Dark Mode",
+  "useDarkTheme": "Use dark theme throughout the app",
+  "language": "Language",
+  "noResults": "No results found",
+  "adjustSearchFilters": "Try adjusting your search or filters.",
+  "filterTitle": "Filter Mosques",
+  "filterProximity": "Proximity",
+  "filterNearby": "Nearby",
+  "filterSize": "Size",
+  "filterAll": "All",
+  "clear": "Clear",
+  "apply": "Apply"
+}

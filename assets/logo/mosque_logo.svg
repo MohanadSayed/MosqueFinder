@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Location pin shape as background -->
+  <path d="M100 5 C50 5 10 45 10 95 C10 145 100 195 100 195 C100 195 190 145 190 95 C190 45 150 5 100 5 Z" fill="#2E7D32"/>
+  <!-- Mosque dome -->
+  <path d="M65 110 Q65 75 100 65 Q135 75 135 110 L135 130 L65 130 Z" fill="white"/>
+  <!-- Crescent on top -->
+  <path d="M95 55 A10 10 0 1 1 85 45 A8 8 0 1 0 95 55 Z" fill="white"/>
+  <!-- Left minaret -->
+  <rect x="50" y="90" width="10" height="40" fill="white"/>
+  <path d="M48 90 L55 80 L62 90 Z" fill="white"/>
+  <!-- Right minaret -->
+  <rect x="140" y="90" width="10" height="40" fill="white"/>
+  <path d="M138 90 L145 80 L152 90 Z" fill="white"/>
+  <!-- Door -->
+  <rect x="90" y="115" width="20" height="15" rx="10" fill="#2E7D32"/>
+</svg>

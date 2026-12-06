@@ -1,0 +1,47 @@
+import 'dart:ui';
+
+class AppConstants {
+  // Color palette — light mode
+  static const Color primary = Color(0xFF2E7D32);
+  static const Color primaryLight = Color(0xFFA5D6A7);
+  static const Color secondary = Color(0xFF6B7280);
+  static const Color background = Color(0xFFF8FAF8);
+  static const Color surface = Color(0xFFFFFFFF);
+  static const Color textPrimary = Color(0xFF1F2937);
+  static const Color textSecondary = Color(0xFF6B7280);
+  static const Color border = Color(0xFFE5E7EB);
+
+  // Color palette — dark mode overrides for widgets that reference constants
+  // directly rather than the theme (avoids leaking light-mode values in dark).
+  static const Color darkPrimary = Color(0xFF4CAF50);
+  static const Color darkTextPrimary = Color(0xFFE8F5E9);
+  static const Color darkTextSecondary = Color(0xFFA3B8AC);
+  static const Color darkBackground = Color(0xFF111915);
+  static const Color darkBorder = Color(0xFF273930);
+
+  // Egypt bounds for map
+  static const double egyptCenterLat = 26.8;
+  static const double egyptCenterLon = 30.8;
+  static const double egyptZoom = 6;
+
+  // AlAdhan API
+  static const String alAdhanBaseUrl = 'https://api.aladhan.com/v1';
+  static const int alAdhanCalculationMethod = 5; // Egyptian General Authority
+
+  // Overpass API
+  static const String overpassUrl = 'https://overpass-api.de/api/interpreter';
+  static const String nominatimUrl = 'https://nominatim.openstreetmap.org';
+
+  // Spacing
+  static const double xs = 4;
+  static const double sm = 8;
+  static const double md = 16;
+  static const double lg = 24;
+  static const double xl = 32;
+
+  // Corner radii
+  static const double radiusSmall = 8;
+  static const double radiusMedium = 12;
+  static const double radiusLarge = 16;
+  static const double radiusFull = 999;
+}
