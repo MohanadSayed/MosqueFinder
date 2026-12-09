@@ -1,42 +1,52 @@
 import 'package:flutter/material.dart';
 import 'package:mosquefinder_app/domain/entities/mosque.dart';
-import 'package:mosquefinder_app/services/mosque_service.dart';
 import 'package:mosquefinder_app/domain/repositories/favorites_repository.dart';
+import 'package:mosquefinder_app/services/mosque_service.dart';
+import 'package:mosquefinder_app/ui/shared/constants.dart';
 
+/// State manager for nearby mosques, search, filtering, and user favorites.
 class MosqueViewModel extends ChangeNotifier {
   final MosqueService _mosqueService;
   final FavoritesRepository _favoritesRepository;
 
   MosqueViewModel(this._mosqueService, this._favoritesRepository);
 
-  /// Empty ViewModel for screens that run before DI is wired (e.g. auth).
+  /// Empty fallback instance for isolated flows (e.g. auth or tests before DI).
   factory MosqueViewModel.empty() => MosqueViewModel._empty();
 
   MosqueViewModel._empty()
     : _mosqueService = _NoOpMosqueService(),
       _favoritesRepository = _NoOpFavoritesRepo();
 
-  List<Mosque> get mosques => _filteredMosques;
-
-  // The full unfiltered list from the last API call
   List<Mosque> _allMosques = [];
-
   List<Mosque> _favoriteMosques = [];
-  List<Mosque> get favoriteMosques => _favoriteMosques;
-
   List<Mosque> _savedFavoriteMosques = [];
-
   List<String> _favoriteIds = [];
-  List<String> get favoriteIds => _favoriteIds;
 
   bool _isLoading = false;
-  bool get isLoading => _isLoading;
-
   String? _errorMessage;
-  String? get errorMessage => _errorMessage;
-
   MosqueFilter _filter = const MosqueFilter();
+  bool _hasUserLocation = false;
+  double _loadedRadiusKm = 10.0;
+  Mosque? _selectedMosque;
+
+  double _mapCenterLat = AppConstants.cairoLat;
+  double _mapCenterLon = AppConstants.cairoLon;
+  bool _initCalled = false;
+
+  // ── Public Getters ──────────────────────────────────────────────────────────
+
+  List<Mosque> get mosques => applyFilterToList(_filter);
+  List<Mosque> get favoriteMosques => _favoriteMosques;
+  List<String> get favoriteIds => _favoriteIds;
+  bool get isLoading => _isLoading;
+  String? get errorMessage => _errorMessage;
   MosqueFilter get filter => _filter;
+  bool get hasUserLocation => _hasUserLocation;
+  Mosque? get selectedMosque => _selectedMosque;
+  double get mapCenterLat => _mapCenterLat;
+  double get mapCenterLon => _mapCenterLon;
+
   bool get isNearbyFilterActive =>
       _filter.proximity != null && _filter.proximity! > 0;
   bool get isLargeFilterActive => _filter.sizes.contains(MosqueSize.large);
@@ -44,31 +54,20 @@ class MosqueViewModel extends ChangeNotifier {
   bool get isSmallFilterActive => _filter.sizes.contains(MosqueSize.small);
   bool get isFavoritesOnlyActive => _filter.favoritesOnly;
 
-  bool _hasUserLocation = false;
-  bool get hasUserLocation => _hasUserLocation;
-  double _loadedRadiusKm = 10.0;
-
-  Mosque? _selectedMosque;
-  Mosque? get selectedMosque => _selectedMosque;
-
-  /// Returns the color used to draw a mosque marker based on its size.
+  /// Returns the map marker color corresponding to a mosque's size category.
   Color getMosqueMarkerColor(Mosque mosque) {
-    final size = mosque.size;
-    if (size == MosqueSize.large) return Colors.red.shade700;
-    if (size == MosqueSize.medium) return Colors.orange.shade800;
-    if (size == MosqueSize.small) return Colors.green.shade700;
-    return Colors.green.shade700;
+    switch (mosque.size) {
+      case MosqueSize.large:
+        return Colors.red.shade700;
+      case MosqueSize.medium:
+        return Colors.orange.shade800;
+      case MosqueSize.small:
+        return Colors.green.shade700;
+    }
   }
 
-  double _mapCenterLat = 30.0444; // Cairo by default
-  double _mapCenterLon = 31.2357;
-  double get mapCenterLat => _mapCenterLat;
-  double get mapCenterLon => _mapCenterLon;
-
-  bool _initCalled = false;
-
-  /// Returns the mosque distance in km, computing from the active reference
-  /// location when the mosque was loaded without an explicit distance.
+  /// Distance in km, falling back to Haversine from the active map center
+  /// when the mosque was loaded without a precomputed distance.
   double effectiveDistanceKm(Mosque mosque) {
     if (mosque.distanceKm > 0) return mosque.distanceKm;
     return MosqueService.haversineKm(
@@ -79,19 +78,16 @@ class MosqueViewModel extends ChangeNotifier {
     );
   }
 
+  // ── Filtering & Sorting ─────────────────────────────────────────────────────
+
   void setProximityFilter(double? km) {
     applyFilter(
-      _filter.copyWith(
-        proximity: km,
-        clearProximity: km == null || km <= 0,
-      ),
+      _filter.copyWith(proximity: km, clearProximity: km == null || km <= 0),
     );
   }
 
   void setSizeFilter(MosqueSize? size) {
-    applyFilter(
-      _filter.copyWith(sizes: size == null ? const {} : {size}),
-    );
+    applyFilter(_filter.copyWith(sizes: size == null ? const {} : {size}));
   }
 
   void toggleSizeFilter(MosqueSize size) {
@@ -106,13 +102,12 @@ class MosqueViewModel extends ChangeNotifier {
     applyFilter(_filter.copyWith(favoritesOnly: !_filter.favoritesOnly));
   }
 
-  void clearFilters() {
-    applyFilter(const MosqueFilter());
-  }
+  void clearFilters() => applyFilter(const MosqueFilter());
 
+  /// Applies [nextFilter] and widens the live radius fetch if needed.
   Future<void> applyFilter(MosqueFilter nextFilter) async {
     _filter = nextFilter;
-    final filtered = _filteredMosques;
+    final filtered = applyFilterToList(_filter);
     if (_selectedMosque != null &&
         !filtered.any((m) => m.id == _selectedMosque!.id)) {
       _selectedMosque = null;
@@ -131,51 +126,44 @@ class MosqueViewModel extends ChangeNotifier {
     }
   }
 
-  /// Number of mosques matching a candidate filter (for live preview in filter UI).
+  /// Preview match count for a draft filter before committing it.
   int previewFilterCount(MosqueFilter candidate) =>
       applyFilterToList(candidate).length;
 
-  /// Filtered and sorted mosques for display.
-  List<Mosque> get _filteredMosques => applyFilterToList(_filter);
-
+  /// Filters and sorts loaded mosques according to [filter].
   List<Mosque> applyFilterToList(MosqueFilter filter) {
     var result = List<Mosque>.from(_allMosques);
 
-    // When filtering by Favorites Only, include saved mosques not in current viewport
+    // Include saved favorites outside the active viewport when Favorites Only is on
     if (filter.favoritesOnly) {
       final byId = {for (final m in result) m.id: m};
       for (final fav in _savedFavoriteMosques) {
         byId.putIfAbsent(fav.id, () => fav);
       }
-      result = byId.values
-          .where((m) => _favoriteIds.contains(m.id))
-          .toList();
+      result = byId.values.where((m) => _favoriteIds.contains(m.id)).toList();
     }
 
-    // Proximity filter (using Haversine fallback when distanceKm == 0)
     if (filter.proximity != null && filter.proximity! > 0) {
       result = result
           .where((m) => effectiveDistanceKm(m) <= filter.proximity!)
           .toList();
     }
 
-    // Size filter (exact match against selected sizes)
     if (filter.sizes.isNotEmpty) {
       result = result.where((m) => filter.sizes.contains(m.size)).toList();
     }
 
-    // Facilities filter
     if (filter.facilities.isNotEmpty) {
       result = result.where((m) {
-        final lowerFacilities =
-            m.facilities.map((f) => f.toLowerCase()).toList();
+        final lowerFacilities = m.facilities
+            .map((f) => f.toLowerCase())
+            .toList();
         return filter.facilities.every(
           (req) => lowerFacilities.any((f) => f.contains(req.toLowerCase())),
         );
       }).toList();
     }
 
-    // Sort order
     if (filter.sortBy == MosqueSortBy.name) {
       result.sort(
         (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
@@ -189,86 +177,77 @@ class MosqueViewModel extends ChangeNotifier {
     return result;
   }
 
-  /// Called once at app startup. Safe to call multiple times.
+  // ── Lifecycle & Mosque Fetching ─────────────────────────────────────────────
+
+  /// Loads curated mosques and saved favorites once at startup.
   Future<void> init() async {
     if (_initCalled) return;
     _initCalled = true;
 
-    // Load famous mosques immediately so they show on the map right away
     _loadFamousMosques();
     await _refreshFavoritesFromRepo();
     notifyListeners();
   }
 
-  /// Load all famous mosques immediately (no API call needed).
   void _loadFamousMosques() {
     try {
       _allMosques = _mosqueService.getFamousMosques();
-      _loadFavorites();
+      _syncFavoriteMosquesCache();
       notifyListeners();
     } catch (_) {
-      // Keep current list if something goes wrong
+      // Keep current list on unexpected failure
     }
   }
 
-  /// Update mosque distances and reload nearby when user location is known.
+  /// Updates the active user coordinates and reloads nearby mosques.
   Future<void> relocateUser(double lat, double lon) async {
     _mapCenterLat = lat;
     _mapCenterLon = lon;
     _hasUserLocation = true;
     _selectedMosque = null;
-    _errorMessage = null;
-    _isLoading = true;
-    notifyListeners();
 
     final radiusToFetch =
         (_filter.proximity != null && _filter.proximity! > 10.0)
-            ? _filter.proximity!
-            : 10.0;
+        ? _filter.proximity!
+        : 10.0;
 
-    try {
-      final result = await _mosqueService.getNearbyMosques(
-        latitude: lat,
-        longitude: lon,
-        radiusKm: radiusToFetch,
-      );
-      _allMosques = result;
-      _loadedRadiusKm = radiusToFetch;
-    } catch (e) {
-      _errorMessage = 'Could not load live mosque data — showing cached data';
-    } finally {
-      _isLoading = false;
-      _loadFavorites();
-      notifyListeners();
-    }
+    await _fetchAndStoreNearby(lat: lat, lon: lon, radiusKm: radiusToFetch);
   }
 
   Future<void> fetchNearbyMosques({
     double? lat,
     double? lon,
     double radiusKm = 10,
+  }) {
+    return _fetchAndStoreNearby(
+      lat: lat ?? _mapCenterLat,
+      lon: lon ?? _mapCenterLon,
+      radiusKm: radiusKm,
+    );
+  }
+
+  Future<void> _fetchAndStoreNearby({
+    required double lat,
+    required double lon,
+    required double radiusKm,
   }) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
-    final useLat = lat ?? _mapCenterLat;
-    final useLon = lon ?? _mapCenterLon;
-
     try {
       final result = await _mosqueService.getNearbyMosques(
-        latitude: useLat,
-        longitude: useLon,
+        latitude: lat,
+        longitude: lon,
         radiusKm: radiusKm,
       );
       _allMosques = result;
       _loadedRadiusKm = radiusKm;
-    } catch (e) {
+    } catch (_) {
       _errorMessage = 'Could not load live mosque data — showing cached data';
-      // Keep any previously loaded mosques
     } finally {
       _isLoading = false;
-      _loadFavorites();
+      _syncFavoriteMosquesCache();
       notifyListeners();
     }
   }
@@ -284,20 +263,21 @@ class MosqueViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final result = await _mosqueService.searchMosques(
+      _allMosques = await _mosqueService.searchMosques(
         query,
         lat: _mapCenterLat,
         lon: _mapCenterLon,
       );
-      _allMosques = result;
-    } catch (e) {
+    } catch (_) {
       _errorMessage = 'Search failed — please check your connection';
     } finally {
       _isLoading = false;
-      _loadFavorites();
+      _syncFavoriteMosquesCache();
       notifyListeners();
     }
   }
+
+  // ── Selection & Favorites ───────────────────────────────────────────────────
 
   void selectMosque(Mosque mosque) {
     _selectedMosque = mosque;
@@ -309,11 +289,6 @@ class MosqueViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setFilter(MosqueFilter filter) {
-    _filter = filter;
-    notifyListeners();
-  }
-
   Future<void> toggleFavorite(Mosque mosque) async {
     await _favoritesRepository.toggleFavoriteMosque(mosque);
     await _refreshFavoritesFromRepo();
@@ -322,19 +297,16 @@ class MosqueViewModel extends ChangeNotifier {
 
   Future<void> _refreshFavoritesFromRepo() async {
     _savedFavoriteMosques = await _favoritesRepository.getFavoriteMosques();
-    if (_savedFavoriteMosques.isNotEmpty) {
-      _favoriteIds = _savedFavoriteMosques.map((m) => m.id).toList();
-    } else {
-      _favoriteIds = await _favoritesRepository.getFavoriteIds();
-    }
-    _loadFavorites();
+    _favoriteIds = _savedFavoriteMosques.isNotEmpty
+        ? _savedFavoriteMosques.map((m) => m.id).toList()
+        : await _favoritesRepository.getFavoriteIds();
+    _syncFavoriteMosquesCache();
   }
 
-  void _loadFavorites() {
-    final byId = <String, Mosque>{};
-    for (final m in _savedFavoriteMosques) {
-      byId[m.id] = m;
-    }
+  void _syncFavoriteMosquesCache() {
+    final byId = <String, Mosque>{
+      for (final m in _savedFavoriteMosques) m.id: m,
+    };
     for (final m in _allMosques) {
       if (_favoriteIds.contains(m.id)) {
         byId[m.id] = m;
@@ -351,6 +323,7 @@ class MosqueViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Switches the active user scope for saved favorites (or guest when `null`).
   Future<void> switchUser(String? userEmail) async {
     _favoritesRepository.setCurrentUser(userEmail);
     await _refreshFavoritesFromRepo();
@@ -363,8 +336,10 @@ class MosqueViewModel extends ChangeNotifier {
   }
 }
 
+/// Sort options for displayed mosque results.
 enum MosqueSortBy { nearest, name }
 
+/// Immutable filter state shared between the map and search screens.
 class MosqueFilter {
   final double? proximity;
   final Set<MosqueSize> sizes;
@@ -439,7 +414,6 @@ class MosqueFilter {
   );
 }
 
-/// No-op implementations for the empty ViewModel used during onboarding/auth.
 class _NoOpMosqueService implements MosqueService {
   @override
   List<Mosque> getFamousMosques() => [];

@@ -21,7 +21,7 @@ A cross-platform Flutter application for discovering mosques, viewing accurate p
 - **Maps & Location**: `flutter_map 7.0.2`, `latlong2 0.9.1`, `geolocator ^14.1.2`
 - **Networking**: `dio 5.7.0`
 - **Local Persistence**: `shared_preferences 2.3.3`
-- **State Management & Utilities**: `ChangeNotifier` / `provider 6.1.2`, `equatable 2.0.7`, `url_launcher 6.3.1`, `image_picker ^1.2.4`, `intl`
+- **State Management & Utilities**: `ChangeNotifier` / `ListenableBuilder`, `InheritedWidget` (`AppSettings`), `equatable 2.0.7`, `url_launcher 6.3.1`, `image_picker ^1.2.4`, `intl`
 
 ## Data Sources & External APIs
 
@@ -105,7 +105,6 @@ MosqueFinder_App/
 │   └── references/           # UI/UX design boards and screen references
 ├── docs/                     # Architecture, audit, auth setup, and bug fix reports
 ├── lib/                      # Flutter application source code
-├── scripts/                  # Python helper scripts for search fixes & l10n updates
 ├── supabase/
 │   └── schema.sql            # Supabase tables, triggers, RLS policies & storage setup
 ├── test/                     # Unit and widget tests + mocks
@@ -121,37 +120,32 @@ The app follows a layered architecture separating `core`, `domain`, `data`, `ser
 
 ```text
 lib/
-├── main.dart                                  # App entry point, Supabase init, AppSettings & DI setup
+├── main.dart                                  # App entry point, Supabase init & root DI wiring
 ├── core/
 │   ├── service_locator.dart                   # Static ServiceLocator for MosqueViewModel access
 │   ├── config/
-│   │   └── supabase_config.dart               # Supabase URL, anon key & password reset redirect URL
+│   │   └── supabase_config.dart               # Supabase URL, anon key, client helper & redirect URL
+│   ├── state/
+│   │   └── app_settings.dart                  # Global AppSettings notifier, provider & context ext
 │   ├── theme/
 │   │   └── app_theme.dart                     # Material 3 light & dark ThemeData definitions
 │   └── utils/
 │       ├── avatar_picker.dart                 # Cross-platform profile image picker helper
-│       └── map_launcher.dart                  # External maps / directions launcher
+│       ├── map_launcher.dart                  # External maps / directions launcher
+│       └── storage_keys.dart                  # Deterministic storage key sanitization helpers
 ├── domain/
 │   ├── entities/
-│   │   ├── mosque.dart                        # Mosque entity, MosqueSize, facilities & filter helpers
+│   │   ├── mosque.dart                        # Pure Mosque entity, MosqueSize & size helpers
 │   │   ├── prayer_times.dart                  # PrayerTimes entity & Qibla direction data
-│   │   ├── prayer_times_model.dart            # Prayer times API response model
 │   │   └── user_session.dart                  # Authenticated/guest user session entity
-│   ├── repositories/
-│   │   ├── favorites_repository.dart          # Favorites repository contract
-│   │   └── mosque_repository.dart             # Mosque repository contract
-│   └── usecases/
-│       └── get_nearby_mosques_usecase.dart    # Use case for fetching nearby mosques
-├── data/
-│   ├── datasources/
-│   │   └── mosque_datasource.dart             # Legacy/compatibility data source
-│   ├── models/
-│   │   └── mosque_model.dart                  # Mosque JSON serialization model
 │   └── repositories/
-│       ├── favorites_repository_impl.dart     # Supabase + SharedPreferences favorites persistence
-│       └── mosque_repository_impl.dart        # Mosque repository implementation
+│       └── favorites_repository.dart          # Favorites repository contract
+├── data/
+│   └── repositories/
+│       └── favorites_repository_impl.dart     # Supabase + SharedPreferences favorites persistence
 ├── services/
-│   ├── mosque_service.dart                    # Overpass API + Nominatim search & fallback mosques
+│   ├── known_mosques_egypt.dart               # Curated Egyptian landmark mosques dataset
+│   ├── mosque_service.dart                    # Overpass/Nominatim/Photon search & fallback logic
 │   ├── prayer_times_service.dart              # AlAdhan API client & reverse geocoding
 │   ├── theme_service.dart                     # Dark mode, language, calculation method & reminder prefs
 │   └── user_session_service.dart              # Supabase Auth, profile sync, avatar upload & local fallback
@@ -163,24 +157,22 @@ lib/
 │   └── app_localizations_ar.dart              # Generated Arabic localizations
 └── ui/
     ├── features/
-    │   ├── home_screen.dart                   # Feature wrapper/export for home
-    │   ├── favorites/views/
-    │   │   └── favorites_view.dart            # Favorites view implementation
-    │   ├── mosque_details/views/
-    │   │   └── mosque_details_view.dart       # Mosque details view implementation
-    │   ├── mosque_discovery/
-    │   │   ├── view_models/
-    │   │   │   └── mosque_view_model.dart     # ChangeNotifier managing mosques, filters & favorites
-    │   │   └── views/
-    │   │       ├── map_screen.dart            # Interactive map, GPS button & mosque markers
-    │   │       └── mosque_discovery_view.dart # Compatibility view wrapper
-    │   └── settings/views/
-    │       └── settings_view.dart             # Settings view implementation
+    │   └── mosque_discovery/
+    │       ├── view_models/
+    │       │   └── mosque_view_model.dart     # ChangeNotifier managing mosques, filters & favorites
+    │       ├── views/
+    │       │   └── map_screen.dart            # Interactive map & GPS location handling
+    │       └── widgets/
+    │           ├── map_controls.dart          # Location/zoom FABs & map marker pins
+    │           ├── map_search_header.dart     # Floating search bar, chips & status banners
+    │           └── selected_mosque_card.dart  # Selected mosque preview card
     ├── screens/
     │   ├── auth/
     │   │   ├── login_screen.dart              # Email/password login & forgot password flow
     │   │   ├── register_screen.dart           # New account registration
-    │   │   └── reset_password_screen.dart     # Password recovery & update screen
+    │   │   ├── reset_password_screen.dart     # Password recovery & update screen
+    │   │   └── widgets/
+    │   │       └── auth_widgets.dart          # Shared AuthErrorBanner, PasswordFormField & submit button
     │   ├── favorites/
     │   │   └── favorites_screen.dart          # Saved mosques tab
     │   ├── home/
@@ -202,10 +194,12 @@ lib/
     └── shared/
         ├── constants.dart                     # Brand colors, API endpoints, Egypt map bounds & spacing tokens
         └── widgets/
+            ├── app_info_dialogs.dart          # Shared About, Privacy Policy & Data Sources dialogs
             ├── filter_chips.dart              # Quick filter chip bar
-            ├── loading_widget.dart            # Reusable loading indicator
+            ├── loading_widget.dart            # Reusable loading, error & empty-state widgets
             ├── mosque_card.dart               # Mosque list item card
             ├── mosque_filter_sheet.dart       # Bottom sheet for advanced mosque filtering
+            ├── settings_tiles.dart            # Shared section header & action tiles
             └── user_avatar.dart               # User avatar display widget
 ```
 

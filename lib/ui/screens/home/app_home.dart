@@ -3,11 +3,12 @@ import 'package:mosquefinder_app/core/service_locator.dart';
 import 'package:mosquefinder_app/ui/features/mosque_discovery/view_models/mosque_view_model.dart';
 import 'package:mosquefinder_app/ui/features/mosque_discovery/views/map_screen.dart';
 import 'package:mosquefinder_app/ui/screens/favorites/favorites_screen.dart';
-import 'package:mosquefinder_app/ui/screens/search/search_screen.dart';
 import 'package:mosquefinder_app/ui/screens/prayer_times/prayer_times_screen.dart';
 import 'package:mosquefinder_app/ui/screens/profile/profile_screen.dart';
+import 'package:mosquefinder_app/ui/screens/search/search_screen.dart';
 import 'package:mosquefinder_app/ui/shared/constants.dart';
 
+/// Main 5-tab navigation shell preserving tab state via [IndexedStack].
 class AppHome extends StatefulWidget {
   final MosqueViewModel? viewModel;
 
@@ -19,9 +20,8 @@ class AppHome extends StatefulWidget {
 
 class _AppHomeState extends State<AppHome> {
   int _selectedIndex = 0;
-
   late final List<Widget> _pages;
-  late MosqueViewModel _vm;
+  late final MosqueViewModel _vm;
 
   @override
   void initState() {
@@ -31,10 +31,9 @@ class _AppHomeState extends State<AppHome> {
       MapScreen(viewModel: _vm),
       SearchScreen(viewModel: _vm),
       FavoritesScreen(viewModel: _vm),
-      // Prayer times for Cairo by default; profile can navigate here with location
       const PrayerTimesScreen(
-        latitude: 30.0444,
-        longitude: 31.2357,
+        latitude: AppConstants.cairoLat,
+        longitude: AppConstants.cairoLon,
         locationName: 'Cairo, Egypt',
       ),
       const ProfileScreen(),

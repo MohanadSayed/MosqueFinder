@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:mosquefinder_app/ui/shared/constants.dart';
 import 'package:mosquefinder_app/ui/screens/auth/login_screen.dart';
 import 'package:mosquefinder_app/ui/screens/home/app_home.dart';
+import 'package:mosquefinder_app/ui/shared/constants.dart';
 
+/// Three-slide feature overview with guest entry ("Get Started") and sign-in CTA.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -14,7 +15,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final PageController _pageController = PageController();
   int _currentPage = 0;
 
-  final List<_OnboardingPage> _pages = [
+  static const List<_OnboardingPage> _pages = [
     _OnboardingPage(
       icon: Icons.location_on,
       title: 'Discover Nearby Mosques',
@@ -41,21 +42,29 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     super.dispose();
   }
 
+  void _goToHome() {
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const AppHome()),
+      (_) => false,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      backgroundColor: isDark ? AppConstants.darkBackground : AppConstants.background,
+      backgroundColor: isDark
+          ? AppConstants.darkBackground
+          : AppConstants.background,
       body: SafeArea(
         child: Column(
           children: [
-            // Skip button
             Align(
               alignment: Alignment.topRight,
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: TextButton(
-                  onPressed: () => _goToHome(),
+                  onPressed: _goToHome,
                   child: Text(
                     'Skip',
                     style: TextStyle(
@@ -67,103 +76,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ),
               ),
             ),
-
-            // Page view
             Expanded(
               child: PageView.builder(
                 controller: _pageController,
                 onPageChanged: (index) => setState(() => _currentPage = index),
                 itemCount: _pages.length,
-                itemBuilder: (context, index) => _buildPage(_pages[index]),
+                itemBuilder: (context, index) =>
+                    _buildPage(_pages[index], isDark),
               ),
             ),
-
-            // Dots indicator
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(
-                _pages.length,
-                (index) => AnimatedContainer(
-                  duration: const Duration(milliseconds: 250),
-                  margin: const EdgeInsets.symmetric(horizontal: 4),
-                  width: _currentPage == index ? 24 : 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: _currentPage == index
-                        ? AppConstants.primary
-                        : isDark ? AppConstants.darkBorder : AppConstants.border,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-              ),
-            ),
-
+            _buildPageIndicator(isDark),
             const SizedBox(height: 32),
-
-            // Action buttons
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 32),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Get Started button (primary)
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: _goToHome,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppConstants.primary,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: const Text(
-                        'Get Started',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 12),
-
-                  // Login button (secondary outlined)
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const LoginScreen(),
-                        ),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppConstants.primary,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        side: const BorderSide(
-                          color: AppConstants.primary,
-                          width: 1.5,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: const Text(
-                        'Login',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
+            _buildActionButtons(),
             const SizedBox(height: 24),
           ],
         ),
@@ -171,8 +95,72 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _buildPage(_OnboardingPage page) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+  Widget _buildPageIndicator(bool isDark) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: List.generate(
+        _pages.length,
+        (index) => AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          margin: const EdgeInsets.symmetric(horizontal: 4),
+          width: _currentPage == index ? 24 : 8,
+          height: 8,
+          decoration: BoxDecoration(
+            color: _currentPage == index
+                ? AppConstants.primary
+                : (isDark ? AppConstants.darkBorder : AppConstants.border),
+            borderRadius: BorderRadius.circular(4),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildActionButtons() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 32),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ElevatedButton(
+            onPressed: _goToHome,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppConstants.primary,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppConstants.radiusMedium),
+              ),
+            ),
+            child: const Text(
+              'Get Started',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            ),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton(
+            onPressed: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const LoginScreen())),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppConstants.primary,
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              side: const BorderSide(color: AppConstants.primary, width: 1.5),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppConstants.radiusMedium),
+              ),
+            ),
+            child: const Text(
+              'Login',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPage(_OnboardingPage page, bool isDark) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 40),
       child: Column(
@@ -194,7 +182,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             style: TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.bold,
-              color: isDark ? AppConstants.darkTextPrimary : AppConstants.textPrimary,
+              color: isDark
+                  ? AppConstants.darkTextPrimary
+                  : AppConstants.textPrimary,
             ),
           ),
           const SizedBox(height: 16),
@@ -203,19 +193,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 16,
-              color: isDark ? AppConstants.darkTextSecondary : AppConstants.textSecondary,
+              color: isDark
+                  ? AppConstants.darkTextSecondary
+                  : AppConstants.textSecondary,
               height: 1.6,
             ),
           ),
         ],
       ),
-    );
-  }
-
-  void _goToHome() {
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const AppHome()),
-      (_) => false,
     );
   }
 }
@@ -225,7 +210,7 @@ class _OnboardingPage {
   final String title;
   final String description;
 
-  _OnboardingPage({
+  const _OnboardingPage({
     required this.icon,
     required this.title,
     required this.description,

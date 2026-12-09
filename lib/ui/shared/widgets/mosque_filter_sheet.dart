@@ -16,7 +16,7 @@ Future<void> showMosqueFilterSheet(
   );
 }
 
-/// Filter icon button displaying an active-count badge when filters are applied.
+/// Filter icon button showing a live badge when one or more filters are active.
 class MosqueFilterButton extends StatelessWidget {
   final MosqueViewModel viewModel;
 
@@ -54,8 +54,14 @@ class MosqueFilterButton extends StatelessWidget {
                 right: -2,
                 top: -2,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                  constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 1,
+                  ),
+                  constraints: const BoxConstraints(
+                    minWidth: 18,
+                    minHeight: 18,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.orange.shade700,
                     shape: BoxShape.circle,
@@ -80,6 +86,7 @@ class MosqueFilterButton extends StatelessWidget {
   }
 }
 
+/// Interactive bottom sheet that stages filter edits before committing them.
 class MosqueFilterSheet extends StatefulWidget {
   final MosqueViewModel viewModel;
 
@@ -108,7 +115,6 @@ class _MosqueFilterSheetState extends State<MosqueFilterSheet> {
   }
 
   bool get _isAr => Localizations.localeOf(context).languageCode == 'ar';
-
   String _t(String en, String ar) => _isAr ? ar : en;
 
   String _distanceLabel(double? km) {
@@ -120,7 +126,6 @@ class _MosqueFilterSheetState extends State<MosqueFilterSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final matchCount = widget.viewModel.previewFilterCount(_draft);
     final maxHeight = MediaQuery.of(context).size.height * 0.85;
 
@@ -135,318 +140,324 @@ class _MosqueFilterSheetState extends State<MosqueFilterSheet> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const SizedBox(height: 10),
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 16, 10),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: AppConstants.primary.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(
-                      Icons.tune,
-                      size: 20,
-                      color: AppConstants.primary,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      _t('Filter Mosques', 'تصفية المساجد'),
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: theme.colorScheme.onSurface,
-                      ),
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: matchCount > 0
-                          ? AppConstants.primary.withValues(alpha: 0.14)
-                          : Colors.orange.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      _isAr ? '$matchCount مسجد' : '$matchCount found',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: matchCount > 0
-                            ? (isDark
-                                  ? AppConstants.darkPrimary
-                                  : AppConstants.primary)
-                            : Colors.orange.shade700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            _buildHeader(theme, matchCount),
             const Divider(height: 1),
-
             Flexible(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Distance reference indicator
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: widget.viewModel.hasUserLocation
-                            ? AppConstants.primary.withValues(alpha: 0.1)
-                            : theme.colorScheme.onSurface.withValues(
-                                alpha: 0.06,
-                              ),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            widget.viewModel.hasUserLocation
-                                ? Icons.my_location
-                                : Icons.location_searching,
-                            size: 16,
-                            color: widget.viewModel.hasUserLocation
-                                ? AppConstants.primary
-                                : theme.colorScheme.onSurface.withValues(
-                                    alpha: 0.65,
-                                  ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              widget.viewModel.hasUserLocation
-                                  ? _t(
-                                      'Distances from your current GPS location',
-                                      'المسافات محسوبة بدقة من موقعك الحالي',
-                                    )
-                                  : _t(
-                                      'Using Cairo center • Tap My Location for GPS distances',
-                                      'يتم القياس من مركز القاهرة • اضغط زر الموقع للدقة',
-                                    ),
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: theme.colorScheme.onSurface.withValues(
-                                  alpha: 0.78,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
+                    _buildDistanceBanner(theme),
                     const SizedBox(height: 18),
-                    _sectionTitle(
-                      theme,
-                      _t('Distance Radius', 'نطاق المسافة'),
-                    ),
+                    _sectionTitle(theme, _t('Distance Radius', 'نطاق المسافة')),
                     const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: _proximityOptions.map((km) {
-                        final selected = km == null
-                            ? _draft.proximity == null
-                            : _draft.proximity == km;
-                        return _buildChoiceChip(
-                          theme: theme,
-                          label: _distanceLabel(km),
-                          selected: selected,
-                          onTap: () => setState(() {
-                            _draft = _draft.copyWith(
-                              proximity: km,
-                              clearProximity: km == null,
-                            );
-                          }),
-                        );
-                      }).toList(),
-                    ),
-
+                    _buildDistanceChips(theme),
                     const SizedBox(height: 20),
                     _sectionTitle(
                       theme,
                       _t('Mosque Size (multi-select)', 'حجم المسجد'),
                     ),
                     const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        _buildChoiceChip(
-                          theme: theme,
-                          label: _t('All', 'الكل'),
-                          selected: _draft.sizes.isEmpty,
-                          onTap: () => setState(() {
-                            _draft = _draft.copyWith(sizes: const {});
-                          }),
-                        ),
-                        _buildSizeChip(
-                          theme: theme,
-                          size: MosqueSize.large,
-                          label: _t('Large', 'كبير'),
-                          dotColor: Colors.red.shade700,
-                        ),
-                        _buildSizeChip(
-                          theme: theme,
-                          size: MosqueSize.medium,
-                          label: _t('Medium', 'متوسط'),
-                          dotColor: Colors.orange.shade800,
-                        ),
-                        _buildSizeChip(
-                          theme: theme,
-                          size: MosqueSize.small,
-                          label: _t('Small', 'صغير'),
-                          dotColor: Colors.green.shade700,
-                        ),
-                      ],
-                    ),
-
+                    _buildSizeChips(theme),
                     const SizedBox(height: 20),
                     _sectionTitle(
                       theme,
                       _t('Features & Saved', 'المزايا والمفضلة'),
                     ),
                     const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        _buildChoiceChip(
-                          theme: theme,
-                          label: _t('Favorites Only', 'المفضلة فقط'),
-                          icon: Icons.favorite,
-                          selected: _draft.favoritesOnly,
-                          onTap: () => setState(() {
-                            _draft = _draft.copyWith(
-                              favoritesOnly: !_draft.favoritesOnly,
-                            );
-                          }),
-                        ),
-                        _buildFacilityChip(
-                          theme: theme,
-                          facilityKey: 'Wheelchair Access',
-                          label: _t('Wheelchair Access', 'مناسب لذوي الهمم'),
-                          icon: Icons.accessible,
-                        ),
-                        _buildFacilityChip(
-                          theme: theme,
-                          facilityKey: 'Parking',
-                          label: _t('Parking', 'موقف سيارات'),
-                          icon: Icons.local_parking,
-                        ),
-                      ],
-                    ),
-
+                    _buildFeatureChips(theme),
                     const SizedBox(height: 20),
                     _sectionTitle(theme, _t('Sort By', 'ترتيب حسب')),
                     const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        _buildChoiceChip(
-                          theme: theme,
-                          label: _t('Nearest first', 'الأقرب مسافة'),
-                          icon: Icons.near_me,
-                          selected: _draft.sortBy == MosqueSortBy.nearest,
-                          onTap: () => setState(() {
-                            _draft = _draft.copyWith(
-                              sortBy: MosqueSortBy.nearest,
-                            );
-                          }),
-                        ),
-                        _buildChoiceChip(
-                          theme: theme,
-                          label: _t('Name (A-Z)', 'الاسم أ-ي'),
-                          icon: Icons.sort_by_alpha,
-                          selected: _draft.sortBy == MosqueSortBy.name,
-                          onTap: () => setState(() {
-                            _draft = _draft.copyWith(sortBy: MosqueSortBy.name);
-                          }),
-                        ),
-                      ],
-                    ),
+                    _buildSortChips(theme),
                   ],
                 ),
               ),
             ),
-
             const Divider(height: 1),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-              child: Row(
-                children: [
-                  OutlinedButton(
-                    onPressed: _draft.isActive
-                        ? () => setState(() => _draft = const MosqueFilter())
-                        : null,
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 14,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: Text(_t('Clear All', 'مسح الكل')),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: () {
-                        widget.viewModel.applyFilter(_draft);
-                        Navigator.pop(context);
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppConstants.primary,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: Text(
-                        _isAr
-                            ? 'تطبيق ($matchCount مسجد)'
-                            : 'Apply ($matchCount)',
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            _buildFooter(matchCount),
           ],
         ),
       ),
     );
   }
+
+  // ── Header, Banner & Footer ─────────────────────────────────────────────────
+
+  Widget _buildHeader(ThemeData theme, int matchCount) {
+    final isDark = theme.brightness == Brightness.dark;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const SizedBox(height: 10),
+        Container(
+          width: 40,
+          height: 4,
+          decoration: BoxDecoration(
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.2),
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 16, 10),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppConstants.primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.tune,
+                  size: 20,
+                  color: AppConstants.primary,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  _t('Filter Mosques', 'تصفية المساجد'),
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: matchCount > 0
+                      ? AppConstants.primary.withValues(alpha: 0.14)
+                      : Colors.orange.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  _isAr ? '$matchCount مسجد' : '$matchCount found',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: matchCount > 0
+                        ? (isDark
+                              ? AppConstants.darkPrimary
+                              : AppConstants.primary)
+                        : Colors.orange.shade700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDistanceBanner(ThemeData theme) {
+    final hasGps = widget.viewModel.hasUserLocation;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: hasGps
+            ? AppConstants.primary.withValues(alpha: 0.1)
+            : theme.colorScheme.onSurface.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            hasGps ? Icons.my_location : Icons.location_searching,
+            size: 16,
+            color: hasGps
+                ? AppConstants.primary
+                : theme.colorScheme.onSurface.withValues(alpha: 0.65),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              hasGps
+                  ? _t(
+                      'Distances from your current GPS location',
+                      'المسافات محسوبة بدقة من موقعك الحالي',
+                    )
+                  : _t(
+                      'Using Cairo center • Tap My Location for GPS distances',
+                      'يتم القياس من مركز القاهرة • اضغط زر الموقع للدقة',
+                    ),
+              style: TextStyle(
+                fontSize: 12,
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.78),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFooter(int matchCount) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+      child: Row(
+        children: [
+          OutlinedButton(
+            onPressed: _draft.isActive
+                ? () => setState(() => _draft = const MosqueFilter())
+                : null,
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: Text(_t('Clear All', 'مسح الكل')),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: ElevatedButton(
+              onPressed: () {
+                widget.viewModel.applyFilter(_draft);
+                Navigator.pop(context);
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppConstants.primary,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: Text(
+                _isAr ? 'تطبيق ($matchCount مسجد)' : 'Apply ($matchCount)',
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Filter Sections ─────────────────────────────────────────────────────────
+
+  Widget _buildDistanceChips(ThemeData theme) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: _proximityOptions.map((km) {
+        return _buildChoiceChip(
+          theme: theme,
+          label: _distanceLabel(km),
+          selected: km == null
+              ? _draft.proximity == null
+              : _draft.proximity == km,
+          onTap: () => setState(() {
+            _draft = _draft.copyWith(proximity: km, clearProximity: km == null);
+          }),
+        );
+      }).toList(),
+    );
+  }
+
+  Widget _buildSizeChips(ThemeData theme) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        _buildChoiceChip(
+          theme: theme,
+          label: _t('All', 'الكل'),
+          selected: _draft.sizes.isEmpty,
+          onTap: () =>
+              setState(() => _draft = _draft.copyWith(sizes: const {})),
+        ),
+        _buildSizeChip(
+          theme: theme,
+          size: MosqueSize.large,
+          label: _t('Large', 'كبير'),
+          dotColor: Colors.red.shade700,
+        ),
+        _buildSizeChip(
+          theme: theme,
+          size: MosqueSize.medium,
+          label: _t('Medium', 'متوسط'),
+          dotColor: Colors.orange.shade800,
+        ),
+        _buildSizeChip(
+          theme: theme,
+          size: MosqueSize.small,
+          label: _t('Small', 'صغير'),
+          dotColor: Colors.green.shade700,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFeatureChips(ThemeData theme) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        _buildChoiceChip(
+          theme: theme,
+          label: _t('Favorites Only', 'المفضلة فقط'),
+          icon: Icons.favorite,
+          selected: _draft.favoritesOnly,
+          onTap: () => setState(() {
+            _draft = _draft.copyWith(favoritesOnly: !_draft.favoritesOnly);
+          }),
+        ),
+        _buildFacilityChip(
+          theme: theme,
+          facilityKey: 'Wheelchair Access',
+          label: _t('Wheelchair Access', 'مناسب لذوي الهمم'),
+          icon: Icons.accessible,
+        ),
+        _buildFacilityChip(
+          theme: theme,
+          facilityKey: 'Parking',
+          label: _t('Parking', 'موقف سيارات'),
+          icon: Icons.local_parking,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSortChips(ThemeData theme) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        _buildChoiceChip(
+          theme: theme,
+          label: _t('Nearest first', 'الأقرب مسافة'),
+          icon: Icons.near_me,
+          selected: _draft.sortBy == MosqueSortBy.nearest,
+          onTap: () => setState(() {
+            _draft = _draft.copyWith(sortBy: MosqueSortBy.nearest);
+          }),
+        ),
+        _buildChoiceChip(
+          theme: theme,
+          label: _t('Name (A-Z)', 'الاسم أ-ي'),
+          icon: Icons.sort_by_alpha,
+          selected: _draft.sortBy == MosqueSortBy.name,
+          onTap: () => setState(() {
+            _draft = _draft.copyWith(sortBy: MosqueSortBy.name);
+          }),
+        ),
+      ],
+    );
+  }
+
+  // ── Chip Builders ───────────────────────────────────────────────────────────
 
   Widget _sectionTitle(ThemeData theme, String title) {
     return Text(
@@ -480,9 +491,7 @@ class _MosqueFilterSheetState extends State<MosqueFilterSheet> {
       selected: selected,
       onSelected: (_) => setState(() {
         final next = Set<MosqueSize>.from(_draft.sizes);
-        if (!next.add(size)) {
-          next.remove(size);
-        }
+        if (!next.add(size)) next.remove(size);
         _draft = _draft.copyWith(sizes: next);
       }),
       selectedColor: AppConstants.primary,
@@ -508,9 +517,7 @@ class _MosqueFilterSheetState extends State<MosqueFilterSheet> {
       selected: selected,
       onTap: () => setState(() {
         final next = Set<String>.from(_draft.facilities);
-        if (!next.add(facilityKey)) {
-          next.remove(facilityKey);
-        }
+        if (!next.add(facilityKey)) next.remove(facilityKey);
         _draft = _draft.copyWith(facilities: next);
       }),
     );

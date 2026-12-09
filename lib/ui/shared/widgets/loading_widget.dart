@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mosquefinder_app/ui/shared/constants.dart';
 
+/// Centered circular progress indicator with an optional status caption.
 class LoadingWidget extends StatelessWidget {
   final String? message;
   final double size;
@@ -9,8 +10,7 @@ class LoadingWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -18,7 +18,7 @@ class LoadingWidget extends StatelessWidget {
           SizedBox(
             width: size,
             height: size,
-            child: CircularProgressIndicator(
+            child: const CircularProgressIndicator(
               strokeWidth: 3,
               valueColor: AlwaysStoppedAnimation<Color>(AppConstants.primary),
             ),
@@ -28,7 +28,9 @@ class LoadingWidget extends StatelessWidget {
             Text(
               message!,
               style: TextStyle(
-                color: isDark ? AppConstants.darkTextSecondary : AppConstants.textSecondary,
+                color: isDark
+                    ? AppConstants.darkTextSecondary
+                    : AppConstants.textSecondary,
                 fontSize: 14,
               ),
             ),
@@ -39,6 +41,7 @@ class LoadingWidget extends StatelessWidget {
   }
 }
 
+/// Reusable error placeholder with an optional retry button.
 class AppErrorWidget extends StatelessWidget {
   final String message;
   final VoidCallback? onRetry;
@@ -57,14 +60,18 @@ class AppErrorWidget extends StatelessWidget {
             Icon(
               Icons.error_outline,
               size: 64,
-              color: isDark ? AppConstants.darkTextSecondary : AppConstants.textSecondary,
+              color: isDark
+                  ? AppConstants.darkTextSecondary
+                  : AppConstants.textSecondary,
             ),
             const SizedBox(height: 16),
             Text(
               message,
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: isDark ? AppConstants.darkTextPrimary : AppConstants.textPrimary,
+                color: isDark
+                    ? AppConstants.darkTextPrimary
+                    : AppConstants.textPrimary,
                 fontSize: 16,
               ),
             ),
@@ -83,6 +90,7 @@ class AppErrorWidget extends StatelessWidget {
   }
 }
 
+/// Reusable empty-state placeholder supporting icon, title, subtitle, and action.
 class EmptyStateWidget extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -100,13 +108,17 @@ class EmptyStateWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final secondary = isDark
+        ? AppConstants.darkTextSecondary
+        : AppConstants.textSecondary;
+
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 72, color: isDark ? AppConstants.darkTextSecondary : AppConstants.textSecondary),
+            Icon(icon, size: 72, color: secondary),
             const SizedBox(height: 16),
             Text(
               title,
@@ -114,7 +126,9 @@ class EmptyStateWidget extends StatelessWidget {
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w600,
-                color: isDark ? AppConstants.darkTextPrimary : AppConstants.textPrimary,
+                color: isDark
+                    ? AppConstants.darkTextPrimary
+                    : AppConstants.textPrimary,
               ),
             ),
             if (subtitle != null) ...[
@@ -122,10 +136,7 @@ class EmptyStateWidget extends StatelessWidget {
               Text(
                 subtitle!,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: isDark ? AppConstants.darkTextSecondary : AppConstants.textSecondary,
-                ),
+                style: TextStyle(fontSize: 14, color: secondary),
               ),
             ],
             if (action != null) ...[const SizedBox(height: 24), action!],

@@ -1,46 +1,29 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:mosquefinder_app/core/config/supabase_config.dart';
+import 'package:mosquefinder_app/core/utils/storage_keys.dart';
 import 'package:mosquefinder_app/domain/entities/mosque.dart';
-import '../../domain/repositories/favorites_repository.dart';
+import 'package:mosquefinder_app/domain/repositories/favorites_repository.dart';
 
+/// Persists favorite mosques in Supabase (`favorite_mosques`) when signed in,
+/// backed by user-scoped SharedPreferences caches for offline fallback & guests.
 class FavoritesRepositoryImpl implements FavoritesRepository {
   final SharedPreferences _prefs;
   String? _currentUserEmail;
 
   FavoritesRepositoryImpl(this._prefs, [this._currentUserEmail]);
 
-  SupabaseClient? get _supabaseClient {
-    if (!SupabaseConfig.isConfigured) return null;
-    try {
-      return Supabase.instance.client;
-    } catch (_) {
-      return null;
-    }
+  String _userScopedKey(String userPrefix, String guestKey) {
+    final email = _currentUserEmail?.trim() ?? '';
+    if (email.isEmpty) return guestKey;
+    return '$userPrefix${sanitizeEmailKey(email)}';
   }
 
-  String get _storageKey {
-    if (_currentUserEmail != null && _currentUserEmail!.trim().isNotEmpty) {
-      final sanitized = _currentUserEmail!
-          .trim()
-          .toLowerCase()
-          .replaceAll(RegExp(r'[^a-zA-Z0-9_]'), '_');
-      return 'favorites_user_$sanitized';
-    }
-    return 'favorite_mosque_ids';
-  }
+  String get _storageKey =>
+      _userScopedKey('favorites_user_', 'favorite_mosque_ids');
 
-  String get _mosquesCacheKey {
-    if (_currentUserEmail != null && _currentUserEmail!.trim().isNotEmpty) {
-      final sanitized = _currentUserEmail!
-          .trim()
-          .toLowerCase()
-          .replaceAll(RegExp(r'[^a-zA-Z0-9_]'), '_');
-      return 'favorites_mosques_user_$sanitized';
-    }
-    return 'favorite_mosque_objects';
-  }
+  String get _mosquesCacheKey =>
+      _userScopedKey('favorites_mosques_user_', 'favorite_mosque_objects');
 
   @override
   void setCurrentUser(String? userEmail) {
@@ -56,21 +39,24 @@ class FavoritesRepositoryImpl implements FavoritesRepository {
         if (decoded is Map<String, dynamic>) {
           mosques.add(Mosque.fromJson(decoded));
         }
-      } catch (_) {}
+      } catch (_) {
+        // Skip corrupted cache entry
+      }
     }
     return mosques;
   }
 
   Future<void> _writeLocalMosques(List<Mosque> mosques) async {
-    final jsonStrings = mosques.map((m) => jsonEncode(m.toJson())).toList();
-    final ids = mosques.map((m) => m.id).toList();
-    await _prefs.setStringList(_mosquesCacheKey, jsonStrings);
-    await _prefs.setStringList(_storageKey, ids);
+    await _prefs.setStringList(
+      _mosquesCacheKey,
+      mosques.map((m) => jsonEncode(m.toJson())).toList(),
+    );
+    await _prefs.setStringList(_storageKey, mosques.map((m) => m.id).toList());
   }
 
   @override
   Future<List<Mosque>> getFavoriteMosques() async {
-    final client = _supabaseClient;
+    final client = SupabaseConfig.clientOrNull;
     final user = client?.auth.currentUser;
     if (client != null && user != null) {
       try {
@@ -87,7 +73,7 @@ class FavoritesRepositoryImpl implements FavoritesRepository {
         await _writeLocalMosques(mosques);
         return mosques;
       } catch (_) {
-        // Offline / transient network issue: serve cached mosques for this user
+        // Offline or network failure: fall back to cached mosques
         return _readLocalMosques();
       }
     }
@@ -107,7 +93,7 @@ class FavoritesRepositoryImpl implements FavoritesRepository {
   @override
   Future<void> toggleFavoriteMosque(Mosque mosque) async {
     var current = _readLocalMosques();
-    final client = _supabaseClient;
+    final client = SupabaseConfig.clientOrNull;
     final user = client?.auth.currentUser;
     if (current.isEmpty && client != null && user != null) {
       current = await getFavoriteMosques();
@@ -115,13 +101,13 @@ class FavoritesRepositoryImpl implements FavoritesRepository {
 
     final exists = current.any((m) => m.id == mosque.id);
     final updated = List<Mosque>.from(current);
-
     if (exists) {
       updated.removeWhere((m) => m.id == mosque.id);
     } else {
       updated.insert(0, mosque);
     }
 
+    // Update local cache immediately for snappy UI, then sync to cloud
     await _writeLocalMosques(updated);
 
     if (client != null && user != null) {
@@ -147,7 +133,7 @@ class FavoritesRepositoryImpl implements FavoritesRepository {
           }, onConflict: 'user_id,mosque_id');
         }
       } catch (_) {
-        // Kept in local cache for offline fallback
+        // Retain local change so offline edits are preserved
       }
     }
   }

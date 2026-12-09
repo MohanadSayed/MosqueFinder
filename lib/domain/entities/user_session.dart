@@ -1,3 +1,4 @@
+/// Authenticated or guest user profile state.
 class UserSession {
   final String? userId;
   final String name;
@@ -15,19 +16,9 @@ class UserSession {
     this.provider,
   });
 
-  factory UserSession.guest() => const UserSession(
-    name: 'Guest User',
-    email: '',
-    isLoggedIn: false,
-  );
-
-  /// Demo/local session (no real auth backend)
-  factory UserSession.demo(String name, String email) => UserSession(
-    name: name,
-    email: email,
-    isLoggedIn: true,
-    provider: 'Email',
-  );
+  /// Unauthenticated guest session used before login or after sign-out.
+  factory UserSession.guest() =>
+      const UserSession(name: 'Guest User', email: '', isLoggedIn: false);
 
   UserSession copyWith({
     String? userId,

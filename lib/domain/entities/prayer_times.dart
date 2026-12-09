@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 
+/// Daily prayer timings and Qibla bearing for a given date and coordinate.
 class PrayerTimes extends Equatable {
   final String date;
   final String fajr;
@@ -39,6 +40,7 @@ class PrayerTimes extends Equatable {
     locationName,
   ];
 
+  /// Ordered map of prayer names to `HH:mm` formatted strings.
   Map<String, String> get timings => {
     'Fajr': fajr,
     'Sunrise': sunrise,

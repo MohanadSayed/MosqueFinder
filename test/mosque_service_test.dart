@@ -153,47 +153,50 @@ void main() {
   });
 
   group('MosqueViewModel.relocateUser tests', () {
-    test('updates map center, clears previous error and selection, and loads nearby mosques', () async {
-      final dio = Dio();
-      dio.httpClientAdapter = _StubHttpClientAdapter((options) async {
-        if (options.uri.toString().contains('nominatim.openstreetmap.org')) {
-          return _jsonResponse([
-            {
-              'osm_id': 5292044306,
-              'name': 'El-Walid',
-              'lat': '29.9555885',
-              'lon': '31.0888935',
-              'display_name': 'El-Walid, منطقة ع',
-              'extratags': {'religion': 'muslim'},
-              'namedetails': {'name': 'El-Walid'},
-            },
-          ]);
-        }
-        return ResponseBody.fromString('502', 502);
-      });
+    test(
+      'updates map center, clears previous error and selection, and loads nearby mosques',
+      () async {
+        final dio = Dio();
+        dio.httpClientAdapter = _StubHttpClientAdapter((options) async {
+          if (options.uri.toString().contains('nominatim.openstreetmap.org')) {
+            return _jsonResponse([
+              {
+                'osm_id': 5292044306,
+                'name': 'El-Walid',
+                'lat': '29.9555885',
+                'lon': '31.0888935',
+                'display_name': 'El-Walid, منطقة ع',
+                'extratags': {'religion': 'muslim'},
+                'namedetails': {'name': 'El-Walid'},
+              },
+            ]);
+          }
+          return ResponseBody.fromString('502', 502);
+        });
 
-      final service = MosqueService(dio);
-      final vm = MosqueViewModel(service, MockFavoritesRepository());
-      vm.selectMosque(
-        const Mosque(
-          id: 'old',
-          name: 'Old Mosque',
-          address: 'Cairo',
-          latitude: 30.0444,
-          longitude: 31.2357,
-          distanceKm: 1.0,
-          isOpen: true,
-        ),
-      );
+        final service = MosqueService(dio);
+        final vm = MosqueViewModel(service, MockFavoritesRepository());
+        vm.selectMosque(
+          const Mosque(
+            id: 'old',
+            name: 'Old Mosque',
+            address: 'Cairo',
+            latitude: 30.0444,
+            longitude: 31.2357,
+            distanceKm: 1.0,
+            isOpen: true,
+          ),
+        );
 
-      await vm.relocateUser(29.955, 31.089);
+        await vm.relocateUser(29.955, 31.089);
 
-      expect(vm.mapCenterLat, 29.955);
-      expect(vm.mapCenterLon, 31.089);
-      expect(vm.selectedMosque, isNull);
-      expect(vm.errorMessage, isNull);
-      expect(vm.mosques.length, 1);
-      expect(vm.mosques.first.name, 'El-Walid');
-    });
+        expect(vm.mapCenterLat, 29.955);
+        expect(vm.mapCenterLon, 31.089);
+        expect(vm.selectedMosque, isNull);
+        expect(vm.errorMessage, isNull);
+        expect(vm.mosques.length, 1);
+        expect(vm.mosques.first.name, 'El-Walid');
+      },
+    );
   });
 }

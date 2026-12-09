@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:mosquefinder_app/ui/shared/constants.dart';
 import 'package:mosquefinder_app/ui/screens/onboarding/onboarding_screen.dart';
+import 'package:mosquefinder_app/ui/shared/constants.dart';
 
+/// Animated launch screen shown briefly before navigating to [OnboardingScreen].
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -11,8 +12,8 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<double> _fadeAnimation;
+  late final AnimationController _controller;
+  late final Animation<double> _fadeAnimation;
 
   @override
   void initState() {
@@ -28,11 +29,10 @@ class _SplashScreenState extends State<SplashScreen>
     _controller.forward();
 
     Future.delayed(const Duration(seconds: 2), () {
-      if (mounted) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const OnboardingScreen()),
-        );
-      }
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const OnboardingScreen()),
+      );
     });
   }
 
@@ -46,14 +46,15 @@ class _SplashScreenState extends State<SplashScreen>
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      backgroundColor: isDark ? AppConstants.darkBackground : AppConstants.background,
+      backgroundColor: isDark
+          ? AppConstants.darkBackground
+          : AppConstants.background,
       body: FadeTransition(
         opacity: _fadeAnimation,
         child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Logo container
               Container(
                 width: 120,
                 height: 120,
@@ -72,11 +73,8 @@ class _SplashScreenState extends State<SplashScreen>
                   child: Image.asset(
                     'assets/logo/app_icon.png',
                     fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => const Icon(
-                      Icons.mosque,
-                      size: 70,
-                      color: Colors.white,
-                    ),
+                    errorBuilder: (_, _, _) =>
+                        const Icon(Icons.mosque, size: 70, color: Colors.white),
                   ),
                 ),
               ),
@@ -86,7 +84,9 @@ class _SplashScreenState extends State<SplashScreen>
                 style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.bold,
-                  color: isDark ? AppConstants.darkTextPrimary : AppConstants.textPrimary,
+                  color: isDark
+                      ? AppConstants.darkTextPrimary
+                      : AppConstants.textPrimary,
                 ),
               ),
               const SizedBox(height: 8),
@@ -94,7 +94,9 @@ class _SplashScreenState extends State<SplashScreen>
                 'Find Mosques Near You',
                 style: TextStyle(
                   fontSize: 14,
-                  color: isDark ? AppConstants.darkTextSecondary : AppConstants.textSecondary,
+                  color: isDark
+                      ? AppConstants.darkTextSecondary
+                      : AppConstants.textSecondary,
                 ),
               ),
             ],

@@ -5,18 +5,18 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:mosquefinder_app/core/config/supabase_config.dart';
 import 'package:mosquefinder_app/core/service_locator.dart';
 import 'package:mosquefinder_app/services/user_session_service.dart';
+import 'package:mosquefinder_app/ui/screens/auth/widgets/auth_widgets.dart';
 import 'package:mosquefinder_app/ui/screens/home/app_home.dart';
 import 'package:mosquefinder_app/ui/shared/constants.dart';
 
-/// Handles Supabase password recovery both when opened automatically via deep
-/// link (`mosquefinder://reset-password`) and immediately after sending a reset email.
+/// Handles Supabase password recovery via deep link (`mosquefinder://reset-password`)
+/// or manual link/OTP entry while waiting for email confirmation.
 class ResetPasswordScreen extends StatefulWidget {
   final String? email;
   final bool isSessionReady;
   final UserSessionService? sessionService;
 
-  /// Tracks whether an active recovery screen is already displayed so incoming
-  /// auth events update it in place rather than stacking duplicates.
+  /// Prevents stacking duplicate recovery screens when incoming auth events fire.
   static bool isActive = false;
 
   const ResetPasswordScreen({
@@ -37,8 +37,6 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   final _recoveryInputController = TextEditingController();
 
   late bool _sessionReady;
-  bool _obscurePassword = true;
-  bool _obscureConfirm = true;
   bool _isLoading = false;
   bool _showManualEntry = false;
   String? _errorMessage;
@@ -56,26 +54,20 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   }
 
   Future<void> _initSessionAndListener() async {
-    if (_sessionService == null) {
-      final prefs = await SharedPreferences.getInstance();
-      if (mounted) {
-        _sessionService = UserSessionService(prefs);
-      }
-    }
+    _sessionService ??= UserSessionService(
+      await SharedPreferences.getInstance(),
+    );
 
-    if (!_sessionReady && SupabaseConfig.isConfigured) {
-      try {
-        _authSub = Supabase.instance.client.auth.onAuthStateChange.listen((data) {
-          if (data.event == AuthChangeEvent.passwordRecovery && mounted) {
-            setState(() {
-              _sessionReady = true;
-              _errorMessage = null;
-            });
-          }
-        });
-      } catch (_) {
-        // Supabase not initialized (e.g. unit tests)
-      }
+    final client = SupabaseConfig.clientOrNull;
+    if (!_sessionReady && client != null) {
+      _authSub = client.auth.onAuthStateChange.listen((data) {
+        if (data.event == AuthChangeEvent.passwordRecovery && mounted) {
+          setState(() {
+            _sessionReady = true;
+            _errorMessage = null;
+          });
+        }
+      });
     }
   }
 
@@ -89,18 +81,15 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     super.dispose();
   }
 
-  Future<UserSessionService> _getService() async {
-    if (_sessionService != null) return _sessionService!;
-    final prefs = await SharedPreferences.getInstance();
-    _sessionService = UserSessionService(prefs);
-    return _sessionService!;
-  }
+  Future<UserSessionService> _getService() async => _sessionService ??=
+      UserSessionService(await SharedPreferences.getInstance());
 
   Future<void> _verifyManualInput() async {
     final input = _recoveryInputController.text.trim();
     if (input.isEmpty) {
       setState(() {
-        _errorMessage = 'Please paste the browser link or enter the reset code.';
+        _errorMessage =
+            'Please paste the browser link or enter the reset code.';
       });
       return;
     }
@@ -117,17 +106,14 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     );
 
     if (!mounted) return;
-    if (res.success) {
-      setState(() {
-        _isLoading = false;
+    setState(() {
+      _isLoading = false;
+      if (res.success) {
         _sessionReady = true;
-      });
-    } else {
-      setState(() {
-        _isLoading = false;
+      } else {
         _errorMessage = res.errorMessage ?? 'Invalid reset link or code.';
-      });
-    }
+      }
+    });
   }
 
   Future<void> _resendEmail() async {
@@ -141,7 +127,6 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
 
     final service = await _getService();
     final res = await service.resetPassword(email);
-
     if (!mounted) return;
     setState(() => _isLoading = false);
 
@@ -152,8 +137,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
               ? 'Reset email resent to $email'
               : (res.errorMessage ?? 'Could not resend email'),
         ),
-        backgroundColor:
-            res.success ? AppConstants.primary : Colors.red.shade700,
+        backgroundColor: res.success
+            ? AppConstants.primary
+            : Colors.red.shade700,
       ),
     );
   }
@@ -168,8 +154,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
 
     final service = await _getService();
     final res = await service.updatePassword(_passwordController.text);
-
     if (!mounted) return;
+
     if (!res.success) {
       setState(() {
         _isLoading = false;
@@ -180,7 +166,6 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     }
 
     await ServiceLocator.getViewModel().switchUser(res.session?.email);
-
     if (!mounted) return;
     setState(() => _isLoading = false);
 
@@ -228,21 +213,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 16),
-        Center(
-          child: Container(
-            width: 84,
-            height: 84,
-            decoration: BoxDecoration(
-              color: AppConstants.primary.withValues(alpha: 0.14),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.mark_email_read_outlined,
-              size: 44,
-              color: AppConstants.primary,
-            ),
-          ),
-        ),
+        _buildIconBadge(Icons.mark_email_read_outlined, size: 84, iconSize: 44),
         const SizedBox(height: 20),
         Text(
           t('Check Your Email', 'تحقق من بريدك الإلكتروني'),
@@ -272,9 +243,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
           ),
         ),
         const SizedBox(height: 20),
-
-        if (_errorMessage != null) _buildErrorBanner(_errorMessage!),
-
+        if (_errorMessage != null) AuthErrorBanner(message: _errorMessage!),
         if (email.isNotEmpty)
           OutlinedButton.icon(
             onPressed: _isLoading ? null : _resendEmail,
@@ -282,10 +251,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             label: Text(t('Resend Reset Email', 'إعادة إرسال الإيميل')),
           ),
         const SizedBox(height: 12),
-
         TextButton.icon(
-          onPressed: () =>
-              setState(() => _showManualEntry = !_showManualEntry),
+          onPressed: () => setState(() => _showManualEntry = !_showManualEntry),
           icon: Icon(
             _showManualEntry ? Icons.expand_less : Icons.link,
             size: 18,
@@ -297,64 +264,68 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             ),
           ),
         ),
+        if (_showManualEntry) _buildManualEntryBox(theme, t),
+      ],
+    );
+  }
 
-        if (_showManualEntry) ...[
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.04),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.12),
-              ),
+  Widget _buildManualEntryBox(
+    ThemeData theme,
+    String Function(String, String) t,
+  ) {
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.onSurface.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: theme.colorScheme.onSurface.withValues(alpha: 0.12),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            t(
+              'Paste the full URL from your browser address bar (contains code=...) or the 6-digit code from the email:',
+              'الصق الرابط الذي فتح في المتصفح (يحتوي على code=...) أو الكود المرسل في الإيميل:',
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  t(
-                    'Paste the full URL from your browser address bar (contains code=...) or the 6-digit code from the email:',
-                    'الصق الرابط الذي فتح في المتصفح (يحتوي على code=...) أو الكود المرسل في الإيميل:',
-                  ),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _recoveryInputController,
-                  decoration: InputDecoration(
-                    labelText: t('Reset link or code', 'رابط أو كود التعيين'),
-                    hintText: 'mosquefinder://reset-password?code=...',
-                    prefixIcon: const Icon(Icons.vpn_key_outlined),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                ElevatedButton(
-                  onPressed: _isLoading ? null : _verifyManualInput,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppConstants.primary,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                  child: _isLoading
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : Text(t('Verify & Continue', 'تحقق ومتابعة')),
-                ),
-              ],
+            style: TextStyle(
+              fontSize: 12,
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
             ),
           ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _recoveryInputController,
+            decoration: InputDecoration(
+              labelText: t('Reset link or code', 'رابط أو كود التعيين'),
+              hintText: 'mosquefinder://reset-password?code=...',
+              prefixIcon: const Icon(Icons.vpn_key_outlined),
+            ),
+          ),
+          const SizedBox(height: 12),
+          ElevatedButton(
+            onPressed: _isLoading ? null : _verifyManualInput,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppConstants.primary,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+            child: _isLoading
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : Text(t('Verify & Continue', 'تحقق ومتابعة')),
+          ),
         ],
-      ],
+      ),
     );
   }
 
@@ -368,21 +339,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: 12),
-          Center(
-            child: Container(
-              width: 80,
-              height: 80,
-              decoration: BoxDecoration(
-                color: AppConstants.primary.withValues(alpha: 0.14),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.lock_reset,
-                size: 42,
-                color: AppConstants.primary,
-              ),
-            ),
-          ),
+          _buildIconBadge(Icons.lock_reset, size: 80, iconSize: 42),
           const SizedBox(height: 20),
           Text(
             t('Create New Password', 'إنشاء كلمة مرور جديدة'),
@@ -406,26 +363,10 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             ),
           ),
           const SizedBox(height: 24),
-
-          if (_errorMessage != null) _buildErrorBanner(_errorMessage!),
-
-          TextFormField(
+          if (_errorMessage != null) AuthErrorBanner(message: _errorMessage!),
+          PasswordFormField(
             controller: _passwordController,
-            obscureText: _obscurePassword,
-            textInputAction: TextInputAction.next,
-            decoration: InputDecoration(
-              labelText: t('New Password', 'كلمة المرور الجديدة'),
-              prefixIcon: const Icon(Icons.lock_outline),
-              suffixIcon: IconButton(
-                icon: Icon(
-                  _obscurePassword
-                      ? Icons.visibility_off_outlined
-                      : Icons.visibility_outlined,
-                ),
-                onPressed: () =>
-                    setState(() => _obscurePassword = !_obscurePassword),
-              ),
-            ),
+            labelText: t('New Password', 'كلمة المرور الجديدة'),
             validator: (v) {
               if (v == null || v.length < 6) {
                 return t(
@@ -437,86 +378,40 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             },
           ),
           const SizedBox(height: 16),
-
-          TextFormField(
+          PasswordFormField(
             controller: _confirmController,
-            obscureText: _obscureConfirm,
+            labelText: t('Confirm New Password', 'تأكيد كلمة المرور'),
             textInputAction: TextInputAction.done,
             onFieldSubmitted: (_) => _handleUpdatePassword(),
-            decoration: InputDecoration(
-              labelText: t('Confirm New Password', 'تأكيد كلمة المرور'),
-              prefixIcon: const Icon(Icons.lock_outline),
-              suffixIcon: IconButton(
-                icon: Icon(
-                  _obscureConfirm
-                      ? Icons.visibility_off_outlined
-                      : Icons.visibility_outlined,
-                ),
-                onPressed: () =>
-                    setState(() => _obscureConfirm = !_obscureConfirm),
-              ),
-            ),
-            validator: (v) {
-              if (v != _passwordController.text) {
-                return t(
-                  'Passwords do not match',
-                  'كلمتا المرور غير متطابقتين',
-                );
-              }
-              return null;
-            },
+            validator: (v) => v != _passwordController.text
+                ? t('Passwords do not match', 'كلمتا المرور غير متطابقتين')
+                : null,
           ),
           const SizedBox(height: 28),
-
-          ElevatedButton(
-            onPressed: _isLoading ? null : _handleUpdatePassword,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppConstants.primary,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 16),
-            ),
-            child: _isLoading
-                ? const SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.5,
-                      color: Colors.white,
-                    ),
-                  )
-                : Text(
-                    t('Update Password', 'تحديث كلمة المرور'),
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+          AuthSubmitButton(
+            label: t('Update Password', 'تحديث كلمة المرور'),
+            isLoading: _isLoading,
+            onPressed: _handleUpdatePassword,
           ),
         ],
       ),
     );
   }
 
-  Widget _buildErrorBanner(String message) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(
-        color: Colors.red.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.error_outline, color: Colors.redAccent, size: 18),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              message,
-              style: const TextStyle(color: Colors.redAccent, fontSize: 13),
-            ),
-          ),
-        ],
+  Widget _buildIconBadge(
+    IconData icon, {
+    required double size,
+    required double iconSize,
+  }) {
+    return Center(
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: AppConstants.primary.withValues(alpha: 0.14),
+          shape: BoxShape.circle,
+        ),
+        child: Icon(icon, size: iconSize, color: AppConstants.primary),
       ),
     );
   }

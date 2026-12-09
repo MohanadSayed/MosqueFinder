@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:mosquefinder_app/ui/shared/constants.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:mosquefinder_app/core/service_locator.dart';
+import 'package:mosquefinder_app/services/user_session_service.dart';
 import 'package:mosquefinder_app/ui/screens/auth/register_screen.dart';
 import 'package:mosquefinder_app/ui/screens/auth/reset_password_screen.dart';
-import 'package:mosquefinder_app/services/user_session_service.dart';
-import 'package:mosquefinder_app/core/service_locator.dart';
+import 'package:mosquefinder_app/ui/screens/auth/widgets/auth_widgets.dart';
 import 'package:mosquefinder_app/ui/screens/home/app_home.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:mosquefinder_app/ui/shared/constants.dart';
 
+/// Email/password sign-in screen with forgot-password recovery entry.
 class LoginScreen extends StatefulWidget {
   final UserSessionService? sessionService;
 
@@ -20,12 +22,10 @@ class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  bool _obscurePassword = true;
+
   bool _isLoading = false;
   String? _errorMessage;
-
-  late UserSessionService _sessionService;
-  bool _serviceReady = false;
+  UserSessionService? _sessionService;
 
   @override
   void initState() {
@@ -34,13 +34,10 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _initService() async {
-    if (widget.sessionService != null) {
-      _sessionService = widget.sessionService!;
-    } else {
-      final prefs = await SharedPreferences.getInstance();
-      _sessionService = UserSessionService(prefs);
-    }
-    if (mounted) setState(() => _serviceReady = true);
+    _sessionService =
+        widget.sessionService ??
+        UserSessionService(await SharedPreferences.getInstance());
+    if (mounted) setState(() {});
   }
 
   @override
@@ -51,8 +48,8 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _handleLogin() async {
-    if (!_serviceReady) return;
-    if (!_formKey.currentState!.validate()) return;
+    final service = _sessionService;
+    if (service == null || !_formKey.currentState!.validate()) return;
 
     setState(() {
       _isLoading = true;
@@ -60,11 +57,9 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     final email = _emailController.text.trim();
-    final password = _passwordController.text;
-
-    final result = await _sessionService.signInWithResult(
+    final result = await service.signInWithResult(
       email: email,
-      password: password,
+      password: _passwordController.text,
     );
 
     if (!result.success) {
@@ -72,39 +67,41 @@ class _LoginScreenState extends State<LoginScreen> {
         setState(() {
           _isLoading = false;
           _errorMessage =
-              result.errorMessage ?? 'Login failed. Please check your credentials.';
+              result.errorMessage ??
+              'Login failed. Please check your credentials.';
         });
       }
       return;
     }
 
-    // Load this specific user's saved favorites from database/cache
+    // Scope cached/cloud favorites to the signed-in user
     await ServiceLocator.getViewModel().switchUser(
       result.session?.email ?? email,
     );
 
-    if (mounted) {
-      setState(() => _isLoading = false);
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const AppHome()),
-        (_) => false,
-      );
-    }
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const AppHome()),
+      (_) => false,
+    );
   }
 
   Future<void> _handleForgotPassword() async {
-    if (!_serviceReady) return;
+    final service = _sessionService;
+    if (service == null) return;
+
     final selectedEmail = await showDialog<String>(
       context: context,
       builder: (_) => _ForgotPasswordDialog(
         initialEmail: _emailController.text.trim(),
-        cloudEnabled: _sessionService.isCloudEnabled,
+        cloudEnabled: service.isCloudEnabled,
       ),
     );
 
     if (selectedEmail == null || !mounted) return;
     setState(() => _isLoading = true);
-    final res = await _sessionService.resetPassword(selectedEmail);
+    final res = await service.resetPassword(selectedEmail);
     if (!mounted) return;
     setState(() => _isLoading = false);
 
@@ -124,7 +121,7 @@ class _LoginScreenState extends State<LoginScreen> {
         builder: (_) => ResetPasswordScreen(
           email: selectedEmail,
           isSessionReady: false,
-          sessionService: _sessionService,
+          sessionService: service,
         ),
       ),
     );
@@ -145,93 +142,10 @@ class _LoginScreenState extends State<LoginScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SizedBox(height: 36),
-
-                // Logo
-                Center(
-                  child: Container(
-                    width: 84,
-                    height: 84,
-                    decoration: BoxDecoration(
-                      color: AppConstants.primary,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppConstants.primary.withValues(alpha: 0.35),
-                          blurRadius: 16,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: const Icon(Icons.mosque, size: 46, color: Colors.white),
-                  ),
-                ),
-
-                const SizedBox(height: 24),
-
-                // Title
-                Text(
-                  'Mosque Finder',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: isDark ? theme.colorScheme.primary : AppConstants.primary,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Welcome Back',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.bold,
-                    color: theme.colorScheme.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Sign in to sync your saved mosques and preferences',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
-                  ),
-                ),
-
+                _buildLogoHeader(theme, isDark),
                 const SizedBox(height: 32),
-
-                // Error message
                 if (_errorMessage != null)
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    margin: const EdgeInsets.only(bottom: 16),
-                    decoration: BoxDecoration(
-                      color: Colors.red.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.error_outline,
-                          color: Colors.redAccent,
-                          size: 18,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            _errorMessage!,
-                            style: const TextStyle(
-                              color: Colors.redAccent,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                // Email field
+                  AuthErrorBanner(message: _errorMessage!),
                 TextFormField(
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
@@ -242,41 +156,29 @@ class _LoginScreenState extends State<LoginScreen> {
                     hintText: 'user@example.com',
                   ),
                   validator: (v) {
-                    if (v == null || v.isEmpty) return 'Please enter your email';
+                    if (v == null || v.isEmpty) {
+                      return 'Please enter your email';
+                    }
                     if (!v.contains('@')) return 'Enter a valid email address';
                     return null;
                   },
                 ),
-
                 const SizedBox(height: 16),
-
-                // Password field
-                TextFormField(
+                PasswordFormField(
                   controller: _passwordController,
-                  obscureText: _obscurePassword,
+                  labelText: 'Password',
                   textInputAction: TextInputAction.done,
                   onFieldSubmitted: (_) => _handleLogin(),
-                  decoration: InputDecoration(
-                    labelText: 'Password',
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscurePassword
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined,
-                      ),
-                      onPressed: () =>
-                          setState(() => _obscurePassword = !_obscurePassword),
-                    ),
-                  ),
                   validator: (v) {
-                    if (v == null || v.isEmpty) return 'Please enter your password';
-                    if (v.length < 6) return 'Password must be at least 6 characters';
+                    if (v == null || v.isEmpty) {
+                      return 'Please enter your password';
+                    }
+                    if (v.length < 6) {
+                      return 'Password must be at least 6 characters';
+                    }
                     return null;
                   },
                 ),
-
-                // Forgot password
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton(
@@ -287,38 +189,22 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                 ),
-
                 const SizedBox(height: 12),
-
-                // Login button
-                _isLoading
-                    ? const Center(
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(vertical: 8),
-                          child: CircularProgressIndicator(),
-                        ),
-                      )
-                    : ElevatedButton(
-                        onPressed: _handleLogin,
-                        style: ElevatedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                        ),
-                        child: const Text(
-                          'Login',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                        ),
-                      ),
-
+                AuthSubmitButton(
+                  label: 'Login',
+                  isLoading: _isLoading,
+                  onPressed: _handleLogin,
+                ),
                 const SizedBox(height: 28),
-
-                // Sign-up link
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
                       "Don't have an account? ",
                       style: TextStyle(
-                        color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                        color: theme.colorScheme.onSurface.withValues(
+                          alpha: 0.7,
+                        ),
                       ),
                     ),
                     TextButton(
@@ -340,6 +226,58 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildLogoHeader(ThemeData theme, bool isDark) {
+    return Column(
+      children: [
+        Container(
+          width: 84,
+          height: 84,
+          decoration: BoxDecoration(
+            color: AppConstants.primary,
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: AppConstants.primary.withValues(alpha: 0.35),
+                blurRadius: 16,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: const Icon(Icons.mosque, size: 46, color: Colors.white),
+        ),
+        const SizedBox(height: 24),
+        Text(
+          'Mosque Finder',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.bold,
+            color: isDark ? theme.colorScheme.primary : AppConstants.primary,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Welcome Back',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 26,
+            fontWeight: FontWeight.bold,
+            color: theme.colorScheme.onSurface,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Sign in to sync your saved mosques and preferences',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 14,
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -419,10 +357,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
           child: const Text('Cancel'),
         ),
         if (widget.cloudEnabled)
-          ElevatedButton(
-            onPressed: _submit,
-            child: const Text('Send'),
-          ),
+          ElevatedButton(onPressed: _submit, child: const Text('Send')),
       ],
     );
   }

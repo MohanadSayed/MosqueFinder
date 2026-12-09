@@ -3,8 +3,8 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:mosquefinder_app/ui/shared/constants.dart';
 
-/// Displays a circular user avatar from either a network URL, a base64 data URI,
-/// raw memory bytes, or a default person icon fallback.
+/// Circular user avatar supporting memory bytes, base64 data URIs, network URLs,
+/// and a default icon fallback.
 class UserAvatar extends StatelessWidget {
   final String? photoUrl;
   final Uint8List? previewBytes;
@@ -34,11 +34,11 @@ class UserAvatar extends StatelessWidget {
           width: 3,
         ),
       ),
-      child: ClipOval(child: _buildInner()),
+      child: ClipOval(child: _buildImageOrFallback()),
     );
   }
 
-  Widget _buildInner() {
+  Widget _buildImageOrFallback() {
     if (previewBytes != null) {
       return Image.memory(
         previewBytes!,

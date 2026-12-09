@@ -1,9 +1,9 @@
 import 'package:equatable/equatable.dart';
-import 'package:flutter/material.dart';
 
-/// Size categories for a mosque.
+/// Size classifications used for mosque filtering and map marker colors.
 enum MosqueSize { small, medium, large }
 
+/// Pure domain entity representing a mosque and its metadata.
 class Mosque extends Equatable {
   final String id;
   final String name;
@@ -15,7 +15,6 @@ class Mosque extends Equatable {
   final String? phoneNumber;
   final List<String> facilities;
   final String? nameAr;
-  final Color? markerColor;
 
   const Mosque({
     required this.id,
@@ -28,7 +27,6 @@ class Mosque extends Equatable {
     this.phoneNumber,
     this.facilities = const [],
     this.nameAr,
-    this.markerColor,
   });
 
   @override
@@ -43,7 +41,6 @@ class Mosque extends Equatable {
     isOpen,
     phoneNumber,
     facilities,
-    markerColor,
   ];
 
   Mosque copyWith({
@@ -57,7 +54,6 @@ class Mosque extends Equatable {
     String? phoneNumber,
     List<String>? facilities,
     String? nameAr,
-    Color? markerColor,
   }) {
     return Mosque(
       id: id ?? this.id,
@@ -70,11 +66,10 @@ class Mosque extends Equatable {
       isOpen: isOpen ?? this.isOpen,
       phoneNumber: phoneNumber ?? this.phoneNumber,
       facilities: facilities ?? this.facilities,
-      markerColor: markerColor ?? this.markerColor,
     );
   }
 
-  /// Serializes this mosque for local caching.
+  /// Serializes this mosque for local SharedPreferences caching.
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,
@@ -88,7 +83,7 @@ class Mosque extends Equatable {
     'facilities': facilities,
   };
 
-  /// Reconstructs a [Mosque] from local JSON or a Supabase `favorite_mosques` row.
+  /// Reconstructs a [Mosque] from local JSON cache or a Supabase row.
   factory Mosque.fromJson(Map<String, dynamic> json) {
     final rawFacilities = json['facilities'];
     final facilitiesList = rawFacilities is List
@@ -109,7 +104,7 @@ class Mosque extends Equatable {
     );
   }
 
-  /// Returns the size category of this mosque based on its facilities.
+  /// Extracts normalized size label (`Large`, `Medium`, or `Small`) from facilities.
   String get sizeLabel {
     final sizeText = facilities
         .firstWhere(
@@ -118,13 +113,13 @@ class Mosque extends Equatable {
           orElse: () => '',
         )
         .replaceAll('Size: ', '');
-    if (sizeText == 'Large') return 'Large';
-    if (sizeText == 'Medium') return 'Medium';
-    if (sizeText == 'Small') return 'Small';
+    if (sizeText == 'Large' || sizeText == 'Medium' || sizeText == 'Small') {
+      return sizeText;
+    }
     return 'Medium';
   }
 
-  /// Convenience getter returning the [MosqueSize] enum for this mosque.
+  /// Convenience [MosqueSize] enum parsed from [sizeLabel].
   MosqueSize get size {
     switch (sizeLabel) {
       case 'Large':

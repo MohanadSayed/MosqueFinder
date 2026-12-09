@@ -82,51 +82,55 @@ void main() {
     expect(find.byType(MapScreen), findsOneWidget);
   });
 
-  testWidgets('MosqueFilterButton opens sheet, stages draft preview, and commits on Apply', (
-    WidgetTester tester,
-  ) async {
-    final viewModel = MosqueViewModel(
-      MockMosqueService(),
-      MockFavoritesRepository(),
-    );
-    await viewModel.init();
-    expect(viewModel.mosques.length, 2);
+  testWidgets(
+    'MosqueFilterButton opens sheet, stages draft preview, and commits on Apply',
+    (WidgetTester tester) async {
+      final viewModel = MosqueViewModel(
+        MockMosqueService(),
+        MockFavoritesRepository(),
+      );
+      await viewModel.init();
+      expect(viewModel.mosques.length, 2);
 
-    await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: const [
-          AppLocalizations.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        supportedLocales: const [Locale('en')],
-        home: Scaffold(
-          body: Center(child: MosqueFilterButton(viewModel: viewModel)),
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: const [Locale('en')],
+          home: Scaffold(
+            body: Center(child: MosqueFilterButton(viewModel: viewModel)),
+          ),
         ),
-      ),
-    );
+      );
 
-    await tester.tap(find.byIcon(Icons.tune));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.tune));
+      await tester.pumpAndSettle();
 
-    expect(find.byType(MosqueFilterSheet), findsOneWidget);
-    expect(find.text('Apply (2)'), findsOneWidget);
+      expect(find.byType(MosqueFilterSheet), findsOneWidget);
+      expect(find.text('Apply (2)'), findsOneWidget);
 
-    await tester.tap(find.text('Large'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Large'));
+      await tester.pumpAndSettle();
 
-    // Draft previews 1 match without mutating active list before Apply
-    expect(find.text('Apply (1)'), findsOneWidget);
-    expect(viewModel.mosques.length, 2);
+      // Draft previews 1 match without mutating active list before Apply
+      expect(find.text('Apply (1)'), findsOneWidget);
+      expect(viewModel.mosques.length, 2);
 
-    await tester.tap(find.text('Apply (1)'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Apply (1)'));
+      await tester.pumpAndSettle();
 
-    expect(viewModel.mosques.length, 1);
-    expect(viewModel.mosques.first.name, 'Test Mosque');
-    expect(find.text('1'), findsOneWidget); // Active filter badge on MosqueFilterButton
-  });
+      expect(viewModel.mosques.length, 1);
+      expect(viewModel.mosques.first.name, 'Test Mosque');
+      expect(
+        find.text('1'),
+        findsOneWidget,
+      ); // Active filter badge on MosqueFilterButton
+    },
+  );
 
   testWidgets(
     'MapScreen omits 5km quick chip outside and keeps location/zoom buttons fixed without overlapping selected mosque card',

@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:mosquefinder_app/ui/shared/constants.dart';
+import 'package:mosquefinder_app/core/service_locator.dart';
+import 'package:mosquefinder_app/core/state/app_settings.dart';
+import 'package:mosquefinder_app/domain/entities/user_session.dart';
 import 'package:mosquefinder_app/services/theme_service.dart';
 import 'package:mosquefinder_app/services/user_session_service.dart';
-import 'package:mosquefinder_app/domain/entities/user_session.dart';
-import 'package:mosquefinder_app/core/service_locator.dart';
 import 'package:mosquefinder_app/ui/screens/onboarding/onboarding_screen.dart';
-import 'package:mosquefinder_app/main.dart';
+import 'package:mosquefinder_app/ui/shared/constants.dart';
+import 'package:mosquefinder_app/ui/shared/widgets/app_info_dialogs.dart';
+import 'package:mosquefinder_app/ui/shared/widgets/settings_tiles.dart';
 
+/// Application settings screen for appearance, language, prayer method, and account state.
 class SettingsScreen extends StatefulWidget {
   final ThemeService? themeService;
   final UserSessionService? sessionService;
@@ -19,8 +22,22 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  late ThemeService _themeService;
-  late UserSessionService _sessionService;
+  static const List<String> _egyptLocations = [
+    'Cairo, Egypt',
+    'Alexandria, Egypt',
+    'Giza, Egypt',
+    'Luxor, Egypt',
+    'Aswan, Egypt',
+    'Hurghada, Egypt',
+    'Sharm El-Sheikh, Egypt',
+    'Port Said, Egypt',
+    'Mansoura, Egypt',
+    'Tanta, Egypt',
+  ];
+
+  late final ThemeService _themeService;
+  late final UserSessionService _sessionService;
+
   bool _darkMode = false;
   String _selectedLanguage = 'English';
   String _selectedCalcMethod = 'Egyptian General Authority';
@@ -50,36 +67,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final location = await _themeService.getDefaultLocation();
     final session = await _sessionService.getSession();
 
-    if (mounted) {
-      setState(() {
-        _darkMode = dark;
-        _selectedLanguage = lang == 'ar' ? 'العربية' : 'English';
-        _selectedCalcMethod = method == 5
-            ? 'Egyptian General Authority'
-            : method == 3
-            ? 'Muslim World League'
-            : 'Umm al-Qura';
-        _remindersEnabled = reminders;
-        _defaultLocation = location;
-        _userSession = session;
-        _initialized = true;
-      });
-    }
+    if (!mounted) return;
+    setState(() {
+      _darkMode = dark;
+      _selectedLanguage = lang == 'ar' ? 'العربية' : 'English';
+      _selectedCalcMethod = method == 5
+          ? 'Egyptian General Authority'
+          : method == 3
+          ? 'Muslim World League'
+          : 'Umm al-Qura';
+      _remindersEnabled = reminders;
+      _defaultLocation = location;
+      _userSession = session;
+      _initialized = true;
+    });
   }
 
   Future<void> _toggleDarkMode(bool value) async {
+    final appSettings = context.appSettings;
     await _themeService.setDarkMode(value);
+    if (!mounted) return;
     setState(() => _darkMode = value);
-    // Propagate to MaterialApp via AppSettings
-    context.appSettings?.setDarkMode(value);
+    await appSettings?.setDarkMode(value);
   }
 
   Future<void> _changeLanguage(String lang) async {
+    final appSettings = context.appSettings;
     final code = lang == 'العربية' ? 'ar' : 'en';
     await _themeService.setLanguage(code);
+    if (!mounted) return;
     setState(() => _selectedLanguage = lang);
-    // Propagate locale change to MaterialApp
-    context.appSettings?.setLocale(code);
+    await appSettings?.setLocale(code);
   }
 
   Future<void> _changeCalcMethod(String method) async {
@@ -89,13 +107,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ? 3
         : 4;
     await _themeService.setCalculationMethod(code);
-    setState(() => _selectedCalcMethod = method);
+    if (mounted) setState(() => _selectedCalcMethod = method);
   }
 
   Future<void> _toggleReminders(bool value) async {
     await _themeService.setRemindersEnabled(value);
+    if (!mounted) return;
     setState(() => _remindersEnabled = value);
-    if (value && mounted) {
+    if (value) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Prayer time reminders enabled'),
@@ -106,23 +125,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _showLocationPicker() async {
-    final locations = [
-      'Cairo, Egypt',
-      'Alexandria, Egypt',
-      'Giza, Egypt',
-      'Luxor, Egypt',
-      'Aswan, Egypt',
-      'Hurghada, Egypt',
-      'Sharm El-Sheikh, Egypt',
-      'Port Said, Egypt',
-      'Mansoura, Egypt',
-      'Tanta, Egypt',
-    ];
     final selected = await showDialog<String>(
       context: context,
       builder: (ctx) => SimpleDialog(
         title: const Text('Select Default Location'),
-        children: locations
+        children: _egyptLocations
             .map(
               (loc) => SimpleDialogOption(
                 onPressed: () => Navigator.pop(ctx, loc),
@@ -147,10 +154,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             .toList(),
       ),
     );
-    if (selected != null) {
-      await _themeService.setDefaultLocation(selected);
-      setState(() => _defaultLocation = selected);
-    }
+    if (selected == null) return;
+    await _themeService.setDefaultLocation(selected);
+    if (mounted) setState(() => _defaultLocation = selected);
   }
 
   Future<void> _handleSignOut() async {
@@ -173,22 +179,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
 
-    if (confirmed == true && mounted) {
-      await _sessionService.clearSession();
-      await ServiceLocator.getViewModel().switchUser(null);
-      setState(() => _userSession = UserSession.guest());
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Signed out successfully'),
-          backgroundColor: AppConstants.primary,
-        ),
-      );
-      // Navigate back to onboarding/welcome
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const OnboardingScreen()),
-        (_) => false,
-      );
-    }
+    if (confirmed != true) return;
+    await _sessionService.clearSession();
+    await ServiceLocator.getViewModel().switchUser(null);
+    if (!mounted) return;
+
+    setState(() => _userSession = UserSession.guest());
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Signed out successfully'),
+        backgroundColor: AppConstants.primary,
+      ),
+    );
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const OnboardingScreen()),
+      (_) => false,
+    );
   }
 
   @override
@@ -197,12 +203,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final secondaryColor = isDark
+        ? AppConstants.darkTextSecondary
+        : AppConstants.textSecondary;
+
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
         children: [
-          // Appearance
-          _buildSectionTitle('Appearance'),
+          const SettingsSectionHeader(title: 'Appearance'),
           _buildSwitchTile(
             icon: Icons.dark_mode,
             title: 'Dark Mode',
@@ -210,7 +220,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             value: _darkMode,
             onChanged: _toggleDarkMode,
           ),
-          _buildDropdownTile(
+          _buildPickerTile(
             icon: Icons.language,
             title: 'Language',
             subtitle: _selectedLanguage,
@@ -218,12 +228,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             selected: _selectedLanguage,
             onChanged: _changeLanguage,
           ),
-
           const SizedBox(height: 8),
-
-          // Prayer Times
-          _buildSectionTitle('Prayer Times'),
-          _buildDropdownTile(
+          const SettingsSectionHeader(title: 'Prayer Times'),
+          _buildPickerTile(
             icon: Icons.calculate,
             title: 'Calculation Method',
             subtitle: _selectedCalcMethod,
@@ -242,51 +249,43 @@ class _SettingsScreenState extends State<SettingsScreen> {
             value: _remindersEnabled,
             onChanged: _toggleReminders,
           ),
-
           const SizedBox(height: 8),
-
-          // Location
-          _buildSectionTitle('Location'),
-          _buildTile(
+          const SettingsSectionHeader(title: 'Location'),
+          SettingsActionTile(
             icon: Icons.location_on,
             title: 'Default Location',
             subtitle: _defaultLocation,
             onTap: _showLocationPicker,
           ),
-          _buildTile(
+          const SettingsActionTile(
             icon: Icons.map,
             title: 'Map Provider',
             subtitle: 'OpenStreetMap (open data)',
           ),
-
           const SizedBox(height: 8),
-
-          // About
-          _buildSectionTitle('About'),
-          _buildTile(
+          const SettingsSectionHeader(title: 'About'),
+          SettingsActionTile(
             icon: Icons.info_outline,
             title: 'About Mosque Finder',
             subtitle: 'Version 1.0.0',
-            onTap: () => _showAboutDialog(context),
+            onTap: () => AppInfoDialogs.showAbout(context),
           ),
-          _buildTile(
+          SettingsActionTile(
             icon: Icons.privacy_tip_outlined,
             title: 'Privacy Policy',
             subtitle: 'Your data stays on your device',
-            onTap: () => _showPrivacyDialog(context),
+            onTap: () => AppInfoDialogs.showPrivacy(context),
           ),
-          _buildTile(
+          SettingsActionTile(
             icon: Icons.source,
             title: 'Data Sources & Attribution',
             subtitle: 'OpenStreetMap, AlAdhan API',
-            onTap: () => _showDataSourcesDialog(context),
+            onTap: () => AppInfoDialogs.showDataSources(context),
           ),
-
-          // Account — sign-in info + logout
           if (_userSession.isLoggedIn) ...[
             const SizedBox(height: 8),
-            _buildSectionTitle('Account'),
-            _buildTile(
+            const SettingsSectionHeader(title: 'Account'),
+            SettingsActionTile(
               icon: Icons.person_outline,
               title: _userSession.name,
               subtitle: _userSession.email.isNotEmpty
@@ -309,57 +308,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onTap: _handleSignOut,
             ),
           ],
-
           const SizedBox(height: 16),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text(
               'Mosque Finder uses OpenStreetMap data and the AlAdhan API for prayer times. '
               'All calculations use the Egyptian General Authority of Survey method.',
-              style: TextStyle(fontSize: 11, color: AppConstants.textSecondary),
+              style: TextStyle(fontSize: 11, color: secondaryColor),
             ),
           ),
           const SizedBox(height: 32),
         ],
       ),
-    );
-  }
-
-  Widget _buildSectionTitle(String title) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      child: Text(
-        title.toUpperCase(),
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: isDark ? AppConstants.darkTextSecondary : AppConstants.textSecondary,
-          letterSpacing: 0.8,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTile({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    VoidCallback? onTap,
-  }) {
-    return ListTile(
-      leading: Icon(icon, color: AppConstants.primary),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w500)),
-      subtitle: Text(subtitle, style: const TextStyle(fontSize: 12)),
-      trailing: onTap != null
-          ? Icon(
-              Icons.chevron_right,
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? AppConstants.darkTextSecondary
-                  : AppConstants.textSecondary,
-            )
-          : null,
-      onTap: onTap,
     );
   }
 
@@ -376,11 +336,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       subtitle: Text(subtitle, style: const TextStyle(fontSize: 12)),
       value: value,
       onChanged: onChanged,
-      activeColor: AppConstants.primary,
+      activeThumbColor: AppConstants.primary,
     );
   }
 
-  Widget _buildDropdownTile({
+  Widget _buildPickerTile({
     required IconData icon,
     required String title,
     required String subtitle,
@@ -388,14 +348,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     required String selected,
     required void Function(String) onChanged,
   }) {
-    return ListTile(
-      leading: Icon(icon, color: AppConstants.primary),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w500)),
-      subtitle: Text(subtitle, style: const TextStyle(fontSize: 12)),
-      trailing: const Icon(
-        Icons.chevron_right,
-        color: AppConstants.textSecondary,
-      ),
+    return SettingsActionTile(
+      icon: icon,
+      title: title,
+      subtitle: subtitle,
       onTap: () {
         showModalBottomSheet(
           context: context,
@@ -434,8 +390,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         : const SizedBox(width: 24),
                     title: Text(item),
                     selected: isSelected,
-                    selectedTileColor:
-                        AppConstants.primary.withValues(alpha: 0.05),
+                    selectedTileColor: AppConstants.primary.withValues(
+                      alpha: 0.05,
+                    ),
                     onTap: () {
                       onChanged(item);
                       Navigator.pop(ctx);
@@ -448,83 +405,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         );
       },
-    );
-  }
-
-  void _showAboutDialog(BuildContext context) {
-    showAboutDialog(
-      context: context,
-      applicationName: 'Mosque Finder',
-      applicationVersion: '1.0.0',
-      applicationLegalese: '© 2024 Mosque Finder\nOpenStreetMap contributors',
-      children: const [
-        SizedBox(height: 8),
-        Text(
-          'Find nearby mosques with real-time OpenStreetMap data '
-          'and accurate prayer times for Egypt.',
-        ),
-      ],
-    );
-  }
-
-  void _showPrivacyDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Privacy Policy'),
-        content: const SingleChildScrollView(
-          child: Text(
-            'Mosque Finder stores all your data locally on your device.\n\n'
-            'We do not collect, transmit, or store any personal information '
-            'on external servers.\n\n'
-            'Your location is used only to find nearby mosques and is never stored permanently.\n\n'
-            'Your favorites and preferences remain private and are never '
-            'shared with third parties.',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showDataSourcesDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Data Sources & Attribution'),
-        content: const Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('• Map Tiles: OpenStreetMap contributors'),
-            SizedBox(height: 8),
-            Text('• Mosque Data: OpenStreetMap Overpass API'),
-            SizedBox(height: 8),
-            Text('• Prayer Times: AlAdhan API'),
-            SizedBox(height: 8),
-            Text('• Calculation: Egyptian General Authority (Method 5)'),
-            SizedBox(height: 8),
-            Text('• Geocoding: OpenStreetMap Nominatim'),
-            SizedBox(height: 16),
-            Text(
-              'All data is subject to respective terms of service. '
-              'Use for informational purposes only.',
-              style: TextStyle(fontSize: 12, color: Colors.grey),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
     );
   }
 }
